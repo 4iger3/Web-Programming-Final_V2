@@ -104,6 +104,7 @@ export interface CreateBookingInput {
   startDate: string;
   endDate: string;
   skipperRequired: boolean;
+  chefRequired: boolean;
   notes?: string;
 }
 

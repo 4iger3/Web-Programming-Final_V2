@@ -109,11 +109,13 @@ export interface Booking {
   endDate: string;
   days: number;
   skipperRequired: boolean;
+  chefRequired: boolean;
   notes: string;
   pricing: {
     dailyRateEur: number;
     baseCharterEur: number;
     skipperFeeEur: number;
+    chefFeeEur: number;
     totalEur: number;
   };
   status: string;

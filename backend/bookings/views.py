@@ -97,9 +97,13 @@ class BookingListCreateView(APIView):
                 )
 
         nights = (end_date - start_date).days
-        skipper_fee_eur = 350 * nights if data["skipperRequired"] else 0
+        is_superyacht = str(yacht["category"]).lower() == "superyacht"
+        skipper_required = bool(data["skipperRequired"] and not is_superyacht)
+        chef_required = bool(data["chefRequired"])
+        skipper_fee_eur = 350 * nights if skipper_required else 0
+        chef_fee_eur = 200 * nights if chef_required else 0
         base_charter_eur = yacht["dailyRateEur"] * nights
-        total_eur = base_charter_eur + skipper_fee_eur
+        total_eur = base_charter_eur + skipper_fee_eur + chef_fee_eur
 
         booking_doc = {
             "id": f"AH-{uuid.uuid4().hex[:8].upper()}",
@@ -112,12 +116,14 @@ class BookingListCreateView(APIView):
             "startDate": start_date.isoformat(),
             "endDate": end_date.isoformat(),
             "days": nights,
-            "skipperRequired": data["skipperRequired"],
+            "skipperRequired": skipper_required,
+            "chefRequired": chef_required,
             "notes": data["notes"],
             "pricing": {
                 "dailyRateEur": yacht["dailyRateEur"],
                 "baseCharterEur": base_charter_eur,
                 "skipperFeeEur": skipper_fee_eur,
+                "chefFeeEur": chef_fee_eur,
                 "totalEur": total_eur,
             },
             "status": "confirmed",

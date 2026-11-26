@@ -61,11 +61,10 @@ function isSuperyacht(yacht: Yacht): boolean {
 
 interface GalleryCarouselProps {
   images: { src: string; alt: string }[];
-  yachtName: string;
   onClose: () => void;
 }
 
-const GalleryCarousel: React.FC<GalleryCarouselProps> = ({ images, yachtName, onClose }) => {
+const GalleryCarousel: React.FC<GalleryCarouselProps> = ({ images, onClose }) => {
   const [current, setCurrent] = useState(0);
   const [direction, setDirection] = useState<'left' | 'right' | null>(null);
   const [animating, setAnimating] = useState(false);
@@ -293,8 +292,8 @@ export const YachtDetailModal: React.FC<YachtDetailModalProps> = ({
         startDate,
         endDate,
         skipperRequired: !isSuperyacht(yacht) && skipperRequired,
-        notes: notes
-          + (chefRequired ? ' [Private chef requested +€200/day]' : ''),
+        chefRequired,
+        notes,
       });
       setYachtBookings((prev) => [created, ...prev]);
       onBookingCreated(created);
@@ -331,11 +330,7 @@ export const YachtDetailModal: React.FC<YachtDetailModalProps> = ({
       <div className="yacht-modal" onClick={(e) => e.stopPropagation()}>
 
         {/* ── Gallery carousel (replaces single hero image) ── */}
-        <GalleryCarousel
-          images={galleryImages}
-          yachtName={yacht.name}
-          onClose={onClose}
-        />
+        <GalleryCarousel images={galleryImages} onClose={onClose} />
 
         {/* Hero overlay info (layered on top of gallery) */}
         <div className="yacht-modal__hero-info">

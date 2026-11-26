@@ -200,6 +200,7 @@ def test_rest_booking_creation_and_conflict_detection(fake_store: RedisCharterSt
         "startDate": start,
         "endDate": end,
         "skipperRequired": True,
+        "chefRequired": True,
         "notes": "Dalmatian Islands route",
     }
 
@@ -208,7 +209,9 @@ def test_rest_booking_creation_and_conflict_detection(fake_store: RedisCharterSt
         assert created.status_code == 201
         created_data = json.loads(created.content)
         assert created_data["days"] == 3
-        assert created_data["pricing"]["totalEur"] == (1450 * 3) + (350 * 3)
+        assert created_data["chefRequired"] is True
+        assert created_data["pricing"]["chefFeeEur"] == 200 * 3
+        assert created_data["pricing"]["totalEur"] == (1450 * 3) + (350 * 3) + (200 * 3)
 
         conflict = client.post("/api/v1/bookings/", data=payload, format="json")
         assert conflict.status_code == 409

@@ -15,6 +15,7 @@ class BookingCreateSerializer(serializers.Serializer):
     startDate = serializers.DateField()
     endDate = serializers.DateField()
     skipperRequired = serializers.BooleanField(default=True)
+    chefRequired = serializers.BooleanField(default=False)
     notes = serializers.CharField(max_length=500, required=False, allow_blank=True, default="")
 
     def validate(self, attrs: dict[str, Any]) -> dict[str, Any]:

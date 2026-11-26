@@ -1,0 +1,1 @@
+"""Charter bookings domain app."""

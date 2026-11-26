@@ -1,0 +1,1 @@
+{"root":["./src/App.test.tsx","./src/App.tsx","./src/main.tsx","./src/api/client.ts","./src/components/BookingsDrawer.tsx","./src/components/HourlyMarineChart.tsx","./src/components/YachtCard.test.tsx","./src/components/YachtCard.tsx","./src/components/YachtDetailModal.tsx","./src/types/yacht.ts","./src/utils/units.test.ts","./src/utils/units.ts"],"version":"5.9.3"}

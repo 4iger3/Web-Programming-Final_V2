@@ -1,0 +1,25 @@
+@use '../abstracts' as *;
+
+h1,
+h2,
+h3,
+h4 {
+  margin: 0;
+  color: $color-navy-900;
+  line-height: 1.2;
+}
+
+p {
+  margin: 0;
+}
+
+.eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: $space-2;
+  font-size: rem(12);
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: $color-gold-500;
+}

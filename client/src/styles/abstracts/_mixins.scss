@@ -1,0 +1,53 @@
+@use 'sass:map';
+@use 'variables' as vars;
+
+@mixin respond-above($bp) {
+  $value: map.get(vars.$breakpoints, $bp);
+  @if $value {
+    @media (min-width: $value) {
+      @content;
+    }
+  }
+}
+
+@mixin respond-below($bp) {
+  $value: map.get(vars.$breakpoints, $bp);
+  @if $value {
+    @media (max-width: ($value - 1px)) {
+      @content;
+    }
+  }
+}
+
+@mixin glass-panel($alpha: 0.82) {
+  background: rgba(11, 31, 58, $alpha);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+}
+
+@mixin focus-ring($color: vars.$color-ocean-500) {
+  outline: 2px solid $color;
+  outline-offset: 2px;
+}
+
+@mixin card-elevation {
+  background: vars.$color-surface-card;
+  border: 1px solid vars.$color-border-subtle;
+  border-radius: vars.$radius-lg;
+  box-shadow: vars.$shadow-sm;
+  transition: transform 0.24s ease, box-shadow 0.24s ease, border-color 0.24s ease;
+}
+
+@mixin status-pill($bg, $fg) {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: vars.$radius-pill;
+  background: $bg;
+  color: $fg;
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}

@@ -1,0 +1,94 @@
+@use '../abstracts' as *;
+
+.filters-bar {
+  background: $color-surface-card;
+  border: 1px solid $color-border-subtle;
+  border-radius: $radius-lg;
+  padding: $space-4 $space-5;
+  box-shadow: $shadow-sm;
+  display: grid;
+  gap: $space-4;
+
+  &__top {
+    display: grid;
+    gap: $space-3;
+
+    @include respond-above(md) {
+      grid-template-columns: 1.6fr repeat(3, minmax(0, 1fr));
+      align-items: center;
+    }
+  }
+
+  &__field {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+
+    label {
+      font-size: rem(12);
+      font-weight: 600;
+      color: $color-text-secondary;
+    }
+
+    input,
+    select {
+      width: 100%;
+      padding: 9px 12px;
+      border: 1px solid $color-border-subtle;
+      border-radius: $radius-md;
+      background: $color-surface-bg;
+      color: $color-text-primary;
+      font-size: rem(14);
+
+      &:focus {
+        @include focus-ring;
+        background: $color-surface-card;
+      }
+    }
+  }
+
+  &__bottom {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: $space-3;
+    padding-top: $space-3;
+    border-top: 1px solid $color-surface-muted;
+  }
+
+  &__categories {
+    display: flex;
+    flex-wrap: wrap;
+    gap: $space-2;
+  }
+
+  &__toggles {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: $space-2;
+  }
+}
+
+.chip-btn {
+  padding: 6px 14px;
+  border-radius: $radius-pill;
+  border: 1px solid $color-border-subtle;
+  background: $color-surface-bg;
+  color: $color-text-secondary;
+  font-size: rem(13);
+  font-weight: 600;
+  transition: all 0.2s ease;
+
+  &:hover {
+    border-color: $color-ocean-500;
+    color: $color-navy-900;
+  }
+
+  &--active {
+    background: $color-navy-900;
+    border-color: $color-navy-900;
+    color: $color-text-inverse;
+  }
+}

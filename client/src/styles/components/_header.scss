@@ -1,0 +1,142 @@
+@use '../abstracts' as *;
+
+.site-header {
+  position: sticky;
+  top: 0;
+  z-index: $z-header;
+  @include glass-panel(0.92);
+  color: $color-text-inverse;
+
+  &__inner {
+    max-width: 1320px;
+    margin: 0 auto;
+    padding: $space-3 $space-5;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: $space-4;
+  }
+
+  &__brand {
+    display: flex;
+    align-items: center;
+    gap: $space-3;
+  }
+
+  &__logo {
+    width: 42px;
+    height: 42px;
+    border-radius: $radius-md;
+    background: linear-gradient(135deg, $color-gold-500, $color-ocean-500);
+    color: $color-navy-950;
+    display: grid;
+    place-items: center;
+    font-weight: 800;
+  }
+
+  &__title {
+    font-family: $font-display;
+    font-size: rem(21);
+    color: $color-text-inverse;
+    letter-spacing: 0.02em;
+  }
+
+  &__subtitle {
+    font-size: rem(12);
+    color: rgba(248, 250, 252, 0.72);
+  }
+
+  &__actions {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: $space-2;
+  }
+}
+
+.health-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 12px;
+  border-radius: $radius-pill;
+  font-size: rem(12);
+  font-weight: 600;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+
+  &__dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: $color-teal-500;
+    box-shadow: 0 0 8px $color-teal-500;
+
+    &--degraded {
+      background: $color-status-advisory;
+      box-shadow: 0 0 8px $color-status-advisory;
+    }
+  }
+}
+
+.hero {
+  background: radial-gradient(circle at top right, rgba(14, 165, 233, 0.25), transparent 45%),
+    linear-gradient(135deg, $color-navy-950 0%, $color-navy-800 58%, $color-navy-700 100%);
+  color: $color-text-inverse;
+  padding: $space-10 $space-5 $space-8;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+
+  &__inner {
+    max-width: 1320px;
+    margin: 0 auto;
+    display: grid;
+    gap: $space-6;
+
+    @include respond-above(lg) {
+      grid-template-columns: 1.4fr 1fr;
+      align-items: end;
+    }
+  }
+
+  &__heading {
+    margin-top: $space-2;
+    font-family: $font-display;
+    font-size: clamp(1.9rem, 3.2vw, 2.85rem);
+    color: $color-text-inverse;
+  }
+
+  &__lead {
+    margin-top: $space-3;
+    max-width: 66ch;
+    color: rgba(248, 250, 252, 0.82);
+    font-size: rem(15);
+  }
+
+  &__metrics {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: $space-3;
+  }
+
+  &__metric-card {
+    @include glass-panel(0.55);
+    border-radius: $radius-md;
+    padding: $space-4;
+
+    span {
+      display: block;
+      font-size: rem(11);
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: rgba(248, 250, 252, 0.65);
+    }
+
+    strong {
+      display: block;
+      margin-top: 4px;
+      font-size: rem(20);
+      color: $color-text-inverse;
+    }
+  }
+}

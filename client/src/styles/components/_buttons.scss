@@ -1,0 +1,75 @@
+@use '../abstracts' as *;
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: $space-2;
+  padding: $space-2 $space-4;
+  border-radius: $radius-md;
+  border: 1px solid transparent;
+  font-size: rem(14);
+  font-weight: 600;
+  text-decoration: none;
+  transition: background-color 0.2s ease, border-color 0.2s ease, transform 0.15s ease;
+
+  &:focus-visible {
+    @include focus-ring;
+  }
+
+  &--primary {
+    background: linear-gradient(135deg, $color-navy-800, $color-ocean-600);
+    color: $color-text-inverse;
+
+    &:hover:not(:disabled) {
+      transform: translateY(-1px);
+      background: linear-gradient(135deg, $color-navy-900, $color-ocean-500);
+    }
+  }
+
+  &--gold {
+    background: linear-gradient(135deg, $color-gold-600, $color-gold-500);
+    color: $color-navy-950;
+
+    &:hover:not(:disabled) {
+      filter: brightness(1.06);
+      transform: translateY(-1px);
+    }
+  }
+
+  &--ghost {
+    background: rgba(255, 255, 255, 0.1);
+    border-color: rgba(255, 255, 255, 0.2);
+    color: $color-text-inverse;
+
+    &:hover:not(:disabled) {
+      background: rgba(255, 255, 255, 0.18);
+    }
+  }
+
+  &--outline {
+    background: $color-surface-card;
+    border-color: $color-border-subtle;
+    color: $color-navy-900;
+
+    &:hover:not(:disabled) {
+      border-color: $color-ocean-500;
+      color: $color-ocean-600;
+    }
+  }
+
+  &--danger-ghost {
+    background: transparent;
+    color: $color-status-advisory;
+    border-color: rgba(220, 38, 38, 0.25);
+
+    &:hover:not(:disabled) {
+      background: rgba(220, 38, 38, 0.08);
+    }
+  }
+
+  &:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+  }
+}

@@ -1,0 +1,346 @@
+@use '../abstracts' as *;
+
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: $z-modal;
+  background: rgba(6, 19, 37, 0.72);
+  backdrop-filter: blur(6px);
+  display: grid;
+  place-items: center;
+  padding: $space-4;
+  overflow-y: auto;
+  animation: fade-in 0.18s ease-out;
+}
+
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.yacht-modal {
+  width: min(1040px, 100%);
+  max-height: 92vh;
+  overflow-y: auto;
+  background: $color-surface-card;
+  border-radius: $radius-xl;
+  box-shadow: $shadow-lg;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  position: relative;
+
+  &__hero {
+    position: relative;
+    height: 300px;
+    background: $color-navy-950;
+
+    @include respond-below(sm) {
+      height: 220px;
+    }
+
+    img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+  }
+
+  &__hero-overlay {
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(180deg, rgba(6, 19, 37, 0.15) 0%, rgba(6, 19, 37, 0.85) 100%);
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+    padding: $space-6;
+    color: $color-text-inverse;
+  }
+
+  &__close {
+    position: absolute;
+    top: $space-4;
+    right: $space-4;
+    width: 40px;
+    height: 40px;
+    border-radius: 50%;
+    border: 1px solid rgba(255, 255, 255, 0.3);
+    background: rgba(6, 19, 37, 0.72);
+    color: $color-text-inverse;
+    display: grid;
+    place-items: center;
+
+    &:hover {
+      background: $color-navy-900;
+    }
+
+    &:focus-visible {
+      @include focus-ring;
+    }
+  }
+
+  &__title {
+    font-family: $font-display;
+    font-size: clamp(1.45rem, 2.5vw, 2.1rem);
+    color: $color-text-inverse;
+  }
+
+  &__subtitle {
+    margin-top: 6px;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: $space-3;
+    font-size: rem(14);
+    color: rgba(248, 250, 252, 0.86);
+  }
+
+  &__content {
+    padding: $space-6;
+    display: grid;
+    gap: $space-6;
+
+    @include respond-above(lg) {
+      grid-template-columns: 1.35fr 1fr;
+    }
+  }
+
+  &__section {
+    display: flex;
+    flex-direction: column;
+    gap: $space-4;
+  }
+
+  &__section-title {
+    font-size: rem(16);
+    font-weight: 700;
+    color: $color-navy-900;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: $space-2;
+  }
+
+  &__description {
+    font-size: rem(14.5);
+    color: $color-text-secondary;
+    line-height: 1.65;
+  }
+
+  &__specs-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: $space-3;
+
+    @include respond-below(sm) {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+
+  &__spec-box {
+    background: $color-surface-bg;
+    border: 1px solid $color-border-subtle;
+    border-radius: $radius-md;
+    padding: $space-3;
+
+    span {
+      display: block;
+      font-size: rem(11);
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: $color-text-muted;
+    }
+
+    strong {
+      display: block;
+      margin-top: 3px;
+      font-size: rem(15);
+      color: $color-navy-900;
+    }
+  }
+
+  &__highlights {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+    gap: $space-2;
+
+    li {
+      display: flex;
+      align-items: center;
+      gap: $space-2;
+      font-size: rem(13);
+      color: $color-text-primary;
+      padding: $space-2 $space-3;
+      background: #f8fafc;
+      border: 1px solid $color-surface-muted;
+      border-radius: $radius-sm;
+    }
+  }
+}
+
+.telemetry-panel {
+  border-radius: $radius-lg;
+  border: 1px solid #cce0f5;
+  background: linear-gradient(160deg, #f0f7ff 0%, #ffffff 100%);
+  padding: $space-5;
+  display: flex;
+  flex-direction: column;
+  gap: $space-4;
+
+  &__header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: $space-2;
+  }
+
+  &__meta {
+    font-size: rem(11.5);
+    color: $color-text-muted;
+    font-family: $font-mono;
+  }
+
+  &__grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: $space-3;
+  }
+
+  &__metric {
+    background: $color-surface-card;
+    border: 1px solid $color-border-subtle;
+    border-radius: $radius-md;
+    padding: $space-3;
+
+    span {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: rem(11.5);
+      color: $color-text-muted;
+    }
+
+    strong {
+      display: block;
+      margin-top: 4px;
+      font-size: rem(17);
+      color: $color-navy-900;
+    }
+
+    small {
+      font-size: rem(11);
+      color: $color-text-secondary;
+    }
+  }
+
+  &__chart {
+    background: $color-surface-card;
+    border: 1px solid $color-border-subtle;
+    border-radius: $radius-md;
+    padding: $space-3;
+
+    h4 {
+      font-size: rem(12);
+      color: $color-text-secondary;
+      margin-bottom: $space-2;
+    }
+  }
+}
+
+.booking-card {
+  background: $color-surface-bg;
+  border: 1px solid $color-border-subtle;
+  border-radius: $radius-lg;
+  padding: $space-5;
+  display: flex;
+  flex-direction: column;
+  gap: $space-3;
+
+  &__row {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: $space-3;
+  }
+
+  &__field {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+
+    label {
+      font-size: rem(12);
+      font-weight: 600;
+      color: $color-text-secondary;
+    }
+
+    input,
+    textarea {
+      width: 100%;
+      padding: 8px 11px;
+      border-radius: $radius-sm;
+      border: 1px solid $color-border-subtle;
+      background: $color-surface-card;
+      font-size: rem(13.5);
+
+      &:focus {
+        @include focus-ring;
+      }
+    }
+  }
+
+  &__checkbox {
+    display: flex;
+    align-items: center;
+    gap: $space-2;
+    font-size: rem(13);
+    font-weight: 600;
+    color: $color-navy-900;
+  }
+
+  &__summary {
+    background: $color-surface-card;
+    border: 1px solid $color-border-subtle;
+    border-radius: $radius-md;
+    padding: $space-3;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    font-size: rem(13);
+
+    div {
+      display: flex;
+      justify-content: space-between;
+    }
+
+    &-total {
+      padding-top: 6px;
+      border-top: 1px solid $color-surface-muted;
+      font-weight: 700;
+      color: $color-navy-900;
+      font-size: rem(15);
+    }
+  }
+
+  &__alert {
+    padding: $space-2 $space-3;
+    border-radius: $radius-sm;
+    font-size: rem(12.5);
+    font-weight: 600;
+
+    &--error {
+      background: rgba(220, 38, 38, 0.1);
+      color: $color-status-advisory;
+    }
+
+    &--success {
+      background: rgba(15, 159, 110, 0.12);
+      color: $color-status-optimal;
+    }
+  }
+}

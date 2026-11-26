@@ -9,7 +9,7 @@ const MOCK_FLEET = {
   results: [
     {
       slug: 'azimut-98-enigma',
-      name: "Azimut 98 Leonardo 'Enigma'",
+      name: "Azimut 98 Leonardo",
       builder: 'Azimut Yachts',
       model: '98 Leonardo',
       category: 'Motor Yacht',
@@ -112,7 +112,7 @@ describe('Azure Helm Yacht Charter UI', () => {
   it('renders yachts and opens the description modal when a yacht card is clicked', async () => {
     render(<App />);
 
-    const cardHeading = await screen.findByText("Azimut 98 Leonardo 'Enigma'");
+    const cardHeading = await screen.findByText("Azimut 98 Leonardo");
     expect(cardHeading).toBeTruthy();
 
     fireEvent.click(cardHeading);

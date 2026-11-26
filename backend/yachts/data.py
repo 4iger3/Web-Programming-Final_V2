@@ -4,7 +4,7 @@ from typing import Any
 SEED_YACHTS: list[dict[str, Any]] = [
     {
         "slug": "azimut-98-enigma",
-        "name": "Azimut 98 Leonardo 'Enigma'",
+        "name": "Azimut 98 Leonardo",
         "builder": "Azimut Yachts",
         "model": "98 Leonardo",
         "category": "Motor Yacht",
@@ -26,7 +26,7 @@ SEED_YACHTS: list[dict[str, Any]] = [
             "longitude": 7.4380,
         },
         "imageUrl": "/images/yachts/azimut-98-enigma.jpg",
-        "imageAttribution": "Wikimedia Commons — Azimut 98 Leonardo 'Enigma'",
+        "imageAttribution": "Wikimedia Commons — Azimut 98 Leonardo",
         "tagline": "Italian planing hull performance with sweeping Riviera deck lounges.",
         "description": (
             "Designed by Stefano Righini, the Azimut 98 Leonardo pairs sculptural Italian "
@@ -43,7 +43,7 @@ SEED_YACHTS: list[dict[str, Any]] = [
     },
     {
         "slug": "lagoon-620-aegean",
-        "name": "Lagoon 620 'Aegean Horizon'",
+        "name": "Lagoon 620",
         "builder": "Lagoon Catamarans",
         "model": "Lagoon 620",
         "category": "Catamaran",
@@ -65,7 +65,7 @@ SEED_YACHTS: list[dict[str, Any]] = [
             "longitude": 19.8950,
         },
         "imageUrl": "/images/yachts/lagoon-620-aegean.jpg",
-        "imageAttribution": "Wikimedia Commons — Lagoon 620 Cruising Catamaran",
+        "imageAttribution": "Wikimedia Commons — Lagoon 620 cruising catamaran",
         "tagline": "Wide-beam oceanic catamaran engineered for effortless island hopping.",
         "description": (
             "With a 10-meter beam and twin-hull stability, the Lagoon 620 delivers apartment-scale "
@@ -82,7 +82,7 @@ SEED_YACHTS: list[dict[str, Any]] = [
     },
     {
         "slug": "sunseeker-130-solaris",
-        "name": "Sunseeker 130 Sport 'Solaris'",
+        "name": "Sunseeker 130 Sport Yacht",
         "builder": "Sunseeker International",
         "model": "130 Sport Yacht",
         "category": "Superyacht",
@@ -121,7 +121,7 @@ SEED_YACHTS: list[dict[str, Any]] = [
     },
     {
         "slug": "beneteau-oceanis-43-sailfin",
-        "name": "Beneteau Oceanis 43 'Sailfin'",
+        "name": "Beneteau Oceanis 43",
         "builder": "Beneteau",
         "model": "Oceanis 43",
         "category": "Sailing Yacht",
@@ -143,7 +143,7 @@ SEED_YACHTS: list[dict[str, Any]] = [
             "longitude": 16.4150,
         },
         "imageUrl": "/images/yachts/beneteau-oceanis-43-sailfin.jpg",
-        "imageAttribution": "Wikimedia Commons — Beneteau Oceanis 43 'Sailfin'",
+        "imageAttribution": "Wikimedia Commons — Beneteau Oceanis 43",
         "tagline": "Agile Berret-Racoupeau sloop crafted for authentic Dalmatian wind passages.",
         "description": (
             "Pure wind-powered elegance on the Adriatic: the Beneteau Oceanis 43 balances crisp "
@@ -160,7 +160,7 @@ SEED_YACHTS: list[dict[str, Any]] = [
     },
     {
         "slug": "princess-30m-lady-beatrice",
-        "name": "Princess 30M 'Lady Beatrice'",
+        "name": "Princess 30M Motor Yacht",
         "builder": "Princess Yachts",
         "model": "30M Motor Yacht",
         "category": "Flybridge Yacht",
@@ -182,7 +182,7 @@ SEED_YACHTS: list[dict[str, Any]] = [
             "longitude": 7.0150,
         },
         "imageUrl": "/images/yachts/princess-30m-lady-beatrice.jpg",
-        "imageAttribution": "Wikimedia Commons — Princess 30M 'Lady Beatrice' in Cannes",
+        "imageAttribution": "Princess 30M yacht photo reference",
         "tagline": "Refined flybridge sanctuary with panoramic main-deck master glazing.",
         "description": (
             "Built in Plymouth and berthed in the heart of Cannes, the Princess 30M combines "

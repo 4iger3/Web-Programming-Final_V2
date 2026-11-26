@@ -183,7 +183,7 @@ def test_rest_yachts_list_and_detail(fake_store: RedisCharterStore) -> None:
         detail_resp = client.get("/api/v1/yachts/lagoon-620-aegean/")
         assert detail_resp.status_code == 200
         detail = json.loads(detail_resp.content)
-        assert detail["yacht"]["name"] == "Lagoon 620 'Aegean Horizon'"
+        assert detail["yacht"]["name"] == "Lagoon 620"
         assert len(detail["conditions"]["hourly"]) == 2
 
 

@@ -43,7 +43,7 @@ function getGalleryImages(yacht: Yacht): { src: string; alt: string }[] {
     { src: yacht.imageUrl, alt: yacht.name },
   ];
   // Extra images follow the naming convention: <slug>-2.jpg, <slug>-3.jpg
-  for (let i = 2; i <= 3; i++) {
+  for (let i = 2; i <= 10; i++) {
     images.push({
       src: `/images/yachts/gallery/${yacht.slug}-${i}.jpg`,
       alt: `${yacht.name} — view ${i}`,

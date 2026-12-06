@@ -8,6 +8,10 @@ Azure Helm separates concerns across three distinct layers:
 2. **Application & API Layer (`backend/`)**: A **Django 5.1 + Django REST Framework** service exposing versioned `/api/v1/` endpoints, OpenAPI documentation (`/api/docs/`), request tracing middleware, and concurrent external API orchestration.
 3. **Persistence & Cache Layer (`Redis 7 NoSQL`)**: Stores yacht documents, charter bookings, user shortlists, and TTL-cached Open-Meteo marine/weather responses.
 
+Visitors receive a Django database-backed session cookie (HttpOnly, SameSite=Lax, 14-day lifetime). Registered accounts use Django password hashing and session authentication; user-scoped availability subscriptions and notifications are stored in SQLite while yacht and booking documents remain in Redis.
+
+Availability subscribers receive an in-site notification and an email reminder three days before the expected release date, followed by another notification on the release date. Email sending is intentionally decoupled into the `send_due_notifications` management command so deployments can schedule it with cron or an equivalent scheduler.
+
 ```mermaid
 flowchart LR
     UI["React + TypeScript SPA<br/>(SASS + PostCSS)"] -->|/api/v1/*| API["Django 5.1 + DRF<br/>(Middleware + OpenAPI)"]

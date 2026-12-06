@@ -15,7 +15,8 @@ export function formatWind(kmh: number | null | undefined, units: UnitSystem): s
     const knots = kmh * 0.539957;
     return `${knots.toFixed(1)} kn`;
   }
-  return `${kmh.toFixed(1)} km/h`;
+  const metersPerSecond = kmh / 3.6;
+  return `${metersPerSecond.toFixed(1)} m/s`;
 }
 
 export function formatCurrencyEur(amount: number): string {

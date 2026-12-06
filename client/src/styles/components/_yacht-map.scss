@@ -1,0 +1,122 @@
+@use '../abstracts' as *;
+
+.yacht-map-section {
+  max-width: 1320px;
+  margin: 0 auto;
+  padding: 0 $space-5 $space-12;
+
+  &__intro {
+    display: flex;
+    align-items: end;
+    justify-content: space-between;
+    gap: $space-6;
+    margin-bottom: $space-5;
+
+    h2 {
+      margin-top: $space-2;
+      color: $color-navy-950;
+      font-family: $font-display;
+      font-size: clamp(1.5rem, 2.5vw, 2rem);
+    }
+
+    p {
+      max-width: 54ch;
+      color: $color-text-secondary;
+      font-size: rem(13);
+      line-height: 1.6;
+    }
+
+    @include respond-below(md) {
+      align-items: start;
+      flex-direction: column;
+      gap: $space-3;
+    }
+  }
+
+  &__unavailable {
+    padding: $space-8;
+    border: 1px solid $color-border-subtle;
+    border-radius: $radius-lg;
+    background: $color-surface-card;
+    color: $color-text-secondary;
+    text-align: center;
+  }
+}
+
+.yacht-map {
+  overflow: hidden;
+  border: 1px solid $color-border-subtle;
+  border-radius: $radius-xl;
+  background: $color-surface-card;
+  box-shadow: $shadow-md;
+
+  &__canvas {
+    width: 100%;
+    height: min(58vh, 520px);
+    min-height: 340px;
+    z-index: 0;
+  }
+
+  &__marker {
+    display: grid;
+    place-items: center;
+    border: 3px solid #fff;
+    border-radius: 50%;
+    background: $color-ocean-600;
+    box-shadow: 0 3px 12px rgba(6, 19, 37, 0.35);
+
+    span {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #fff;
+    }
+  }
+
+  &__popup {
+    .leaflet-popup-content-wrapper {
+      border-radius: $radius-md;
+    }
+
+    .leaflet-popup-content {
+      width: 170px !important;
+      margin: 12px;
+    }
+  }
+
+  &__preview {
+    display: flex;
+    width: 100%;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 6px;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: $color-navy-950;
+    cursor: pointer;
+    text-align: left;
+
+    img {
+      display: block;
+      width: 150px;
+      height: 150px;
+      border-radius: $radius-sm;
+      object-fit: cover;
+    }
+
+    strong {
+      font-size: rem(13);
+    }
+
+    span {
+      color: $color-text-secondary;
+      font-size: rem(11);
+      line-height: 1.4;
+    }
+
+    &:focus-visible {
+      @include focus-ring;
+    }
+  }
+}

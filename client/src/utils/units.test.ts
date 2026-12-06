@@ -26,8 +26,8 @@ describe('formatTemp', () => {
 });
 
 describe('formatWind', () => {
-  it('formats km/h in metric mode', () => {
-    expect(formatWind(36, 'metric')).toBe('36.0 km/h');
+  it('converts km/h to meters per second in metric mode', () => {
+    expect(formatWind(36, 'metric')).toBe('10.0 m/s');
   });
 
   it('converts to knots in nautical mode', () => {

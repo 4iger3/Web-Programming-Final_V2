@@ -13,6 +13,7 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
 import logging
 from typing import Any, Optional
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from django.conf import settings
 import requests
@@ -139,7 +140,8 @@ def _fetch_json(url: str, params: dict[str, Any], timeout: float) -> dict[str, A
 def _build_hourly_series(
     marine_hourly: dict[str, Any],
     weather_hourly: dict[str, Any],
-    limit: int = 24,
+    limit: int = 72,
+    start_time: datetime | None = None,
 ) -> list[dict[str, Any]]:
     """Merge marine and atmospheric hourly arrays into aligned timeline points."""
     times = weather_hourly.get("time") or marine_hourly.get("time") or []
@@ -150,10 +152,19 @@ def _build_hourly_series(
     wind_speeds = weather_hourly.get("wind_speed_10m") or []
 
     series: list[dict[str, Any]] = []
-    for idx in range(min(len(times), limit)):
+    start_local = start_time.replace(tzinfo=None) if start_time else None
+    for idx, timestamp in enumerate(times):
+        if start_local:
+            try:
+                point_local = datetime.fromisoformat(timestamp).replace(tzinfo=None)
+            except (TypeError, ValueError):
+                continue
+            if point_local < start_local:
+                continue
+
         series.append(
             {
-                "time": times[idx],
+                "time": timestamp,
                 "waveHeightM": wave_heights[idx] if idx < len(wave_heights) else None,
                 "swellHeightM": swell_heights[idx] if idx < len(swell_heights) else None,
                 "seaTemperatureC": sea_temps[idx] if idx < len(sea_temps) else None,
@@ -161,6 +172,8 @@ def _build_hourly_series(
                 "windSpeedKmh": wind_speeds[idx] if idx < len(wind_speeds) else None,
             }
         )
+        if len(series) >= limit:
+            break
     return series
 
 
@@ -195,7 +208,7 @@ def fetch_open_meteo_conditions(
             "swell_wave_height,sea_surface_temperature,ocean_current_velocity"
         ),
         "hourly": "wave_height,swell_wave_height,sea_surface_temperature",
-        "forecast_days": 2,
+        "forecast_days": 4,
         "timezone": "auto",
     }
     weather_params = {
@@ -207,7 +220,7 @@ def fetch_open_meteo_conditions(
             "weather_code,cloud_cover,precipitation"
         ),
         "hourly": "temperature_2m,wind_speed_10m",
-        "forecast_days": 2,
+        "forecast_days": 4,
         "timezone": "auto",
     }
 
@@ -239,6 +252,13 @@ def fetch_open_meteo_conditions(
 
     marine_cur = marine_data.get("current", {})
     weather_cur = weather_data.get("current", {})
+    try:
+        forecast_timezone = ZoneInfo(weather_data.get("timezone", "UTC"))
+    except (TypeError, ValueError, ZoneInfoNotFoundError):
+        forecast_timezone = timezone.utc
+    forecast_start = datetime.now(forecast_timezone).replace(
+        minute=0, second=0, microsecond=0
+    )
 
     wave_height = marine_cur.get("wave_height")
     wave_dir = marine_cur.get("wave_direction")
@@ -286,7 +306,8 @@ def fetch_open_meteo_conditions(
         "hourly": _build_hourly_series(
             marine_data.get("hourly", {}),
             weather_data.get("hourly", {}),
-            limit=24,
+            limit=72,
+            start_time=forecast_start,
         ),
     }
 

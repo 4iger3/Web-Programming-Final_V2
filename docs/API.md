@@ -13,7 +13,40 @@ Every response includes `X-Request-ID` and `X-Response-Time-Ms` headers generate
 
 ## Endpoints
 
-### 1. Health Check
+### Accounts
+- `GET /api/v1/auth/csrf/` — initialize a CSRF cookie/token for state-changing requests.
+- `POST /api/v1/auth/register/` — create an account (`username`, `email`, `password`) and establish a session.
+- `POST /api/v1/auth/login/` — authenticate with `email` and `password`.
+- `GET /api/v1/auth/me/` — return the current account or `authenticated: false`.
+- `POST /api/v1/auth/logout/` — end the current session.
+
+Passwords are validated with Django's configured validators. Authentication uses Django's database-backed session cookie; state-changing browser requests must include the CSRF token.
+
+### Availability Notifications (authenticated)
+- `GET /api/v1/notifications/subscriptions/` — list the current user's alert subscriptions.
+- `POST /api/v1/notifications/subscriptions/` — subscribe with `{"yachtSlug": "..."}`. The yacht must have a current confirmed booking with a known expected release date.
+- `DELETE /api/v1/notifications/subscriptions/?yachtSlug=<slug>` — remove a subscription.
+- `GET /api/v1/notifications/` — list due in-app notifications and unread count.
+- `POST /api/v1/notifications/<id>/read/` — mark a due notification as read.
+
+Subscriptions schedule an in-app and email reminder three days before the expected release and an availability notification on the expected release date. Email delivery is performed by the `send_due_notifications` management command, which should be scheduled periodically. Configure SMTP using the `EMAIL_*` environment settings; local development defaults to the console email backend.
+
+### 1. Anonymous Browser Session
+`GET /api/v1/session/`
+
+Creates or resumes an anonymous browser session using Django's HttpOnly session cookie. The cookie is retained for 14 days; no registration or sign-in is implemented. Session identity is used to isolate the visitor's favourites.
+
+**Response (`200 OK`)**:
+```json
+{
+  "authenticated": false,
+  "sessionType": "anonymous"
+}
+```
+
+---
+
+### 2. Health Check
 `GET /api/v1/health/`
 
 Returns API readiness and Redis NoSQL connectivity status.
@@ -32,7 +65,7 @@ Returns API readiness and Redis NoSQL connectivity status.
 
 ---
 
-### 2. List Yachts (with Live Open-Meteo Summary)
+### 3. List Yachts (with Live Open-Meteo Summary)
 `GET /api/v1/yachts/`
 
 **Query Parameters**:
@@ -45,23 +78,23 @@ Returns API readiness and Redis NoSQL connectivity status.
 
 ---
 
-### 3. Get Yacht Detail, Conditions & Bookings
+### 4. Get Yacht Detail, Conditions & Bookings
 `GET /api/v1/yachts/<slug>/`
 
-Returns full yacht specifications, live/cached Open-Meteo marine & weather telemetry (including 24h hourly series), and existing reservations for `<slug>`.
+Returns full yacht specifications, live/cached Open-Meteo marine & weather telemetry (including the next 72 hours of hourly wave and wind conditions), and existing reservations for `<slug>`.
 
 **Errors**: `404 Not Found` if `<slug>` does not exist.
 
 ---
 
-### 4. Get or Refresh Live Open-Meteo Conditions
+### 5. Get or Refresh Live Open-Meteo Conditions
 `GET /api/v1/yachts/<slug>/conditions/?refresh=true`
 
 Fetches merged Open-Meteo Marine + Forecast telemetry for the yacht's mooring coordinates. Passing `refresh=true` bypasses the Redis TTL cache and fetches fresh upstream data.
 
 ---
 
-### 5. List or Create Charter Bookings
+### 6. List or Create Charter Bookings
 `GET /api/v1/bookings/?yachtSlug=<slug>`
 
 `POST /api/v1/bookings/`
@@ -72,6 +105,7 @@ Fetches merged Open-Meteo Marine + Forecast telemetry for the yacht's mooring co
   "yachtSlug": "azimut-98-enigma",
   "guestName": "Elena Rostova",
   "guestEmail": "elena@example.com",
+  "guestPhone": "+37120000000",
   "guestsCount": 6,
   "startDate": "2026-12-01",
   "endDate": "2026-12-04",
@@ -88,7 +122,7 @@ Fetches merged Open-Meteo Marine + Forecast telemetry for the yacht's mooring co
 
 ---
 
-### 6. Retrieve or Cancel a Booking
+### 7. Retrieve or Cancel a Booking
 `GET /api/v1/bookings/<booking_id>/`
 
 `DELETE /api/v1/bookings/<booking_id>/`
@@ -97,14 +131,15 @@ Cancels and removes a reservation from Redis and its per-yacht secondary index.
 
 ---
 
-### 7. Shortlist / Favorites
-`GET /api/v1/favorites/?clientId=<id>`
+### 8. Shortlist / Favorites
+`GET /api/v1/favorites/`
 
 `POST /api/v1/favorites/toggle/`
 
 ```json
 {
-  "yachtSlug": "lagoon-620-aegean",
-  "clientId": "interview-demo-guest"
+  "yachtSlug": "lagoon-620-aegean"
 }
 ```
+
+The backend associates favourites with the current browser session; callers do not submit a client ID.

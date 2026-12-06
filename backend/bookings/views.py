@@ -12,6 +12,7 @@ from rest_framework.views import APIView
 
 from bookings.serializers import BookingCreateSerializer
 from core.repositories import RedisUnavailableError, get_store
+from notifications.services import refresh_subscriptions_for_yacht
 
 
 def _dates_overlap(
@@ -112,6 +113,7 @@ class BookingListCreateView(APIView):
             "homePort": yacht["homePort"],
             "guestName": data["guestName"],
             "guestEmail": data["guestEmail"],
+            "guestPhone": data["guestPhone"],
             "guestsCount": data["guestsCount"],
             "startDate": start_date.isoformat(),
             "endDate": end_date.isoformat(),
@@ -131,6 +133,7 @@ class BookingListCreateView(APIView):
         }
 
         store.create_booking(booking_doc)
+        refresh_subscriptions_for_yacht(yacht["slug"], store=store)
         return Response(booking_doc, status=status.HTTP_201_CREATED)
 
 
@@ -149,10 +152,14 @@ class BookingDetailView(APIView):
 
     @extend_schema(summary="Cancel and remove a charter reservation")
     def delete(self, request: Request, booking_id: str) -> Response:
-        deleted = get_store().delete_booking(booking_id)
+        store = get_store()
+        booking = store.get_booking(booking_id)
+        deleted = store.delete_booking(booking_id)
         if not deleted:
             return Response(
                 {"detail": f"Booking '{booking_id}' was not found."},
                 status=status.HTTP_404_NOT_FOUND,
             )
+        if booking is not None:
+            refresh_subscriptions_for_yacht(booking["yachtSlug"], store=store)
         return Response({"deleted": True, "id": booking_id})

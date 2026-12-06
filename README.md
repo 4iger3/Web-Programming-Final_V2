@@ -9,6 +9,7 @@ This repository contains a **full‑stack web application** built to showcase th
 - Integration with the **Open‑Meteo Marine API** to fetch real‑time weather and marine conditions for each yacht’s location.
 - **React** frontend (generated with Vite) styled using **SASS** and **PostCSS** (autoprefixer + cssnano) that displays five sample yachts with real images.
 - Interactive UI: clicking a yacht opens a modal with a description and live telemetry, favourite toggling persists via the backend, and a mock booking endpoint demonstrates CRUD operations.
+- Django session authentication supports account registration, email/password sign-in, and sign-out. Registered users can subscribe to in-site and email yacht-availability alerts, including a reminder three days before the expected release.
 - **Swagger / Redoc** documentation of the API via **drf‑spectacular**.
 - Optional Dockerfiles for both backend and frontend enabling containerised deployment.
 
@@ -30,56 +31,75 @@ The application follows modern best practices covered in the Web Application Con
 
 ---
 
-## Getting Started Locally
+## Local Setup
 
-### Prerequisites
+The project has separate backend and frontend dependencies. Install them once before starting the application.
 
-- **Python 3.12** (`python3.12` or via `pyenv`).
-- **Node.js 20** (or later) and npm.
-- **Redis** – the project ships a small script that starts a Redis server on port `16379`. No external Redis installation is required.
-- **Git** (optional, for cloning). 
+### Requirements
 
-### 1. Clone the repository (if you haven't already)
+- **Python 3.12** and `venv`.
+- **Node.js 20 or later** and npm.
+- **Redis Server** with `redis-server` and `redis-cli` available on `PATH`. The repository includes a script to start Redis, but does not bundle Redis itself.
+- **Bash** to run the provided development scripts (available by default on Linux/macOS; on Windows, use WSL or Git Bash).
+- **Git**, if cloning the repository.
+
+### Install dependencies
+
+From the project root:
+
 ```bash
-git clone <repo‑url>
-cd "Web Programming Final_V2"
-```
-
-### 2. Set up the Python environment
-```bash
-# Create a virtual environment
+# Create an isolated Python environment and install backend packages
 python3.12 -m venv backend/.venv
-source backend/.venv/bin/activate
+backend/.venv/bin/python -m pip install --upgrade pip
+backend/.venv/bin/python -m pip install -r backend/requirements.txt
 
-# Install backend dependencies
-pip install -r backend/requirements.txt
+# Install frontend packages from the lockfile
+npm --prefix client ci
 ```
 
-### 3. Start Redis (provided script)
+On Windows, create the Python environment with `py -3.12 -m venv backend\.venv` and use `backend\.venv\Scripts\python.exe` in place of `backend/.venv/bin/python`.
+
+The project uses SQLite for Django's internal migrations and Redis for yacht data, bookings, favourites, and telemetry cache. Open-Meteo is accessed over the internet and does not require an API key.
+User accounts and scheduled notifications are stored in SQLite. Configure SMTP through the `EMAIL_*` settings in `.env` to deliver email; the default local backend prints outgoing messages to the backend console.
+For HTTPS deployments, set both `SESSION_COOKIE_SECURE=True` and `CSRF_COOKIE_SECURE=True`; the Docker Compose defaults are disabled for its local HTTP endpoint.
+
+### Configure environment (optional)
+
+The backend has development defaults. To customize them, copy `.env.example` to `.env` in the project root and update the values. Common settings include `DJANGO_SECRET_KEY`, `REDIS_HOST`, `REDIS_PORT`, and `OPEN_METEO_TIMEOUT_SECONDS`.
+
+## Run the application
+
+From the project root, run:
+
 ```bash
-chmod +x scripts/start-redis.sh
-./scripts/start-redis.sh   # runs redis‑server on 127.0.0.1:16379
+npm run dev
 ```
 
-### 4. Apply database migrations & seed data
+This command starts local Redis on port `16379` if it is not already running, applies Django migrations, seeds the five demo yachts into Redis, and starts the Django API and Vite frontend. Open the frontend URL printed by Vite (normally `http://localhost:5173/`; Vite selects another port if that one is busy). The backend runs at `http://localhost:8000/`.
+
+Stop both development servers with `Ctrl+C`. The Redis process is managed separately and can be stopped with `npm run redis:stop`.
+
+To run the services separately, use three terminals. In the first terminal, start Redis:
+
 ```bash
-python backend/manage.py migrate
-python backend/manage.py loaddata backend/fixtures/yachts.json   # loads the 5 demo yachts
+npm run redis:start
 ```
 
-### 5. Run the backend server
-```bash
-python backend/manage.py runserver 0.0.0.0:8000
-```
-The API is now reachable at `http://localhost:8000/api/v1/`.
+In the second terminal, apply migrations and seed the yacht data, then start Django:
 
-### 6. Set up the frontend
 ```bash
-cd client
-npm install
-npm run dev   # Vite dev server on http://localhost:3000
+backend/.venv/bin/python backend/manage.py migrate
+backend/.venv/bin/python backend/manage.py seed_yachts
+npm run dev:backend
 ```
-Open `http://localhost:3000` in a browser – you should see the list of yachts. Clicking a yacht opens a modal with a description and live weather/sea‑state data fetched from Open‑Meteo.
+
+In the third terminal, start Vite:
+
+```bash
+npm run dev:client
+```
+
+The frontend opens at the Vite URL printed in the terminal. Yacht details include a gallery, booking form, and marine and weather telemetry fetched for the yacht's home-port coordinates.
 
 ---
 
@@ -95,14 +115,23 @@ The API follows REST conventions and is documented automatically via **Swagger U
 
 | Method | Path | Description |
 |---|---|---|
+| `GET` | `/api/v1/session/` | Create or resume an anonymous browser session. |
+| `POST` | `/api/v1/auth/register/` | Create an account and sign in. |
+| `POST` | `/api/v1/auth/login/` | Sign in with email and password. |
+| `POST` | `/api/v1/auth/logout/` | Sign out of the current account. |
+| `GET` | `/api/v1/auth/me/` | Get current authentication state. |
+| `POST` | `/api/v1/notifications/subscriptions/` | Subscribe to availability alerts for a yacht that is currently booked (sign-in required). |
+| `GET` | `/api/v1/notifications/` | List due in-app notifications for the signed-in user. |
 | `GET` | `/api/v1/yachts/` | List all yachts (image URL, name, location). |
-| `GET` | `/api/v1/yachts/<id>/` | Retrieve detailed information for a single yacht. |
-| `POST` | `/api/v1/favourites/` | Add a yacht to the user's favourites (stored in Redis). |
-| `DELETE` | `/api/v1/favourites/<id>/` | Remove a favourite. |
+| `GET` | `/api/v1/yachts/<slug>/` | Retrieve detailed information, conditions, and bookings for a yacht. |
+| `GET` | `/api/v1/favorites/` | List favourites associated with the current browser session. |
+| `POST` | `/api/v1/favorites/toggle/` | Add or remove a yacht from the current browser session's favourites. |
 | `POST` | `/api/v1/bookings/` | Create a mock booking (returns a booking reference). |
-| `GET` | `/api/v1/telemetry/<yacht_id>/` | Return the latest Open‑Meteo marine data for the supplied yacht location. |
+| `GET` | `/api/v1/yachts/<slug>/conditions/` | Return the latest Open‑Meteo marine and weather data for the yacht's home-port coordinates. |
 
 All endpoints return JSON and use standard HTTP status codes.
+
+The notification scheduler emails due notifications using `cd backend && .venv/bin/python manage.py send_due_notifications`. Run it periodically (for example, once every five minutes via cron) to deliver the three-day reminder and release-date alert on time. The same notifications appear in the account's in-site notification panel once due.
 
 ---
 
@@ -110,23 +139,29 @@ All endpoints return JSON and use standard HTTP status codes.
 
 ### Backend (pytest)
 ```bash
-cd backend
-pytest
+backend/.venv/bin/python -m pytest backend
 ```
-All tests should pass (≈ 6 tests).
 
 ### Frontend (Vitest)
 ```bash
-cd client
-npm run test   # runs Vitest suite
+npm run test:client
 ```
-The test suite includes unit tests for the `YachtCard` component and utility functions.
+
+Run both test suites with `npm test`.
 
 ---
 
 ## Dockerisation (Optional)
 
-Two Dockerfiles are provided – one for the Django backend and one for the React frontend. They can be used to build container images for easy deployment.
+The repository includes a `docker-compose.yml` for starting Redis, the Django backend, and the production frontend together:
+
+```bash
+docker compose up --build
+```
+
+Open the frontend at `http://localhost/` and the API at `http://localhost:8000/`. Stop the containers with `Ctrl+C` (or `docker compose down`).
+
+Alternatively, the backend and frontend Dockerfiles can be built separately:
 
 ### Build backend image
 ```bash
@@ -145,26 +180,6 @@ Run with:
 ```bash
 docker run -p 3000:80 --name yacht-frontend yacht-frontend
 ```
-
----
-
-## Interview Demo Guide
-
-1. **Start Redis** (`./scripts/start-redis.sh`).
-2. **Launch the backend** (`python backend/manage.py runserver`).
-3. **Launch the frontend** (`npm run dev`).
-4. Open `http://localhost:3000` – browse yachts, open a modal, toggle favourite, and check the network tab to see the API calls.
-5. Visit `http://localhost:8000/api/docs/` to showcase the auto‑generated Swagger UI.
-6. Optionally, demonstrate the Docker containers for deployment knowledge.
-
-These steps illustrate:
-- Python/Django competence.
-- REST API design.
-- NoSQL (Redis) usage.
-- Third‑party API integration (Open‑Meteo).
-- Modern JavaScript/React development with SASS.
-- Testing and documentation practices.
-- Basic DevOps (Docker).
 
 ---
 

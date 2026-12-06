@@ -75,6 +75,11 @@ export const BookingsDrawer: React.FC<BookingsDrawerProps> = ({
                   <strong>{booking.guestName}</strong> &bull; {booking.guestsCount} guests &bull;{' '}
                   {booking.homePort}
                 </div>
+                {booking.guestPhone && (
+                  <div style={{ fontSize: '0.82rem', color: '#475569' }}>
+                    Phone: {booking.guestPhone}
+                  </div>
+                )}
                 <div style={{ fontSize: '0.82rem', color: '#0b1f3a', fontWeight: 600 }}>
                   {booking.startDate} → {booking.endDate} ({booking.days} days) &bull;{' '}
                   {formatCurrencyEur(booking.pricing.totalEur)}

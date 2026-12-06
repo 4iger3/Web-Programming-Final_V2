@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from concurrent.futures import ThreadPoolExecutor
 from typing import Any
+import uuid
 
 from drf_spectacular.utils import OpenApiParameter, extend_schema
 from rest_framework import status
@@ -15,6 +16,19 @@ from telemetry.services.open_meteo import fetch_open_meteo_conditions
 from yachts.data import SEED_YACHTS
 from yachts.serializers import FavoriteToggleRequestSerializer
 
+ANONYMOUS_CLIENT_ID_SESSION_KEY = "anonymous_client_id"
+
+
+def _get_anonymous_client_id(request: Request) -> str:
+    """Return the stable Redis identity associated with this browser session."""
+    if request.user.is_authenticated:
+        return f"user:{request.user.pk}"
+    client_id = request.session.get(ANONYMOUS_CLIENT_ID_SESSION_KEY)
+    if client_id is None:
+        client_id = uuid.uuid4().hex
+        request.session[ANONYMOUS_CLIENT_ID_SESSION_KEY] = client_id
+    return client_id
+
 
 def _ensure_fleet_seeded() -> list[dict[str, Any]]:
     """Return all yachts from Redis, auto-seeding the 5 concept yachts if empty."""
@@ -25,6 +39,22 @@ def _ensure_fleet_seeded() -> list[dict[str, Any]]:
             store.upsert_yacht(yacht)
         yachts = store.list_yachts()
     return yachts
+
+
+class AnonymousSessionView(APIView):
+    """Create or resume an anonymous browser session."""
+
+    @extend_schema(summary="Create or resume an anonymous browser session")
+    def get(self, request: Request) -> Response:
+        _get_anonymous_client_id(request)
+        response = Response(
+            {
+                "authenticated": request.user.is_authenticated,
+                "sessionType": "account" if request.user.is_authenticated else "anonymous",
+            }
+        )
+        response["Cache-Control"] = "no-store"
+        return response
 
 
 class YachtListView(APIView):
@@ -171,14 +201,11 @@ class YachtDetailView(APIView):
 
 
 class FavoriteListView(APIView):
-    """List yacht slugs saved in the user's Redis shortlist."""
+    """List yacht slugs saved in the current browser session's shortlist."""
 
-    @extend_schema(
-        summary="List shortlisted yacht slugs for a client",
-        parameters=[OpenApiParameter("clientId", str, description="Client identifier")],
-    )
+    @extend_schema(summary="List shortlisted yacht slugs for the current session")
     def get(self, request: Request) -> Response:
-        client_id = request.query_params.get("clientId", "default-guest").strip() or "default-guest"
+        client_id = _get_anonymous_client_id(request)
         try:
             favorites = get_store().list_favorites(client_id)
         except RedisUnavailableError as exc:
@@ -190,17 +217,17 @@ class FavoriteListView(APIView):
 
 
 class FavoriteToggleView(APIView):
-    """Toggle a yacht inside the Redis shortlist."""
+    """Toggle a yacht inside the current browser session's Redis shortlist."""
 
     @extend_schema(
-        summary="Toggle a yacht in the client's Redis shortlist",
+        summary="Toggle a yacht in the current session's Redis shortlist",
         request=FavoriteToggleRequestSerializer,
     )
     def post(self, request: Request) -> Response:
         serializer = FavoriteToggleRequestSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         yacht_slug = serializer.validated_data["yachtSlug"]
-        client_id = serializer.validated_data["clientId"]
+        client_id = _get_anonymous_client_id(request)
 
         store = get_store()
         if store.get_yacht(yacht_slug) is None:

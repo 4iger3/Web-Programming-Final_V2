@@ -104,6 +104,7 @@ export interface Booking {
   homePort: string;
   guestName: string;
   guestEmail: string;
+  guestPhone?: string;
   guestsCount: number;
   startDate: string;
   endDate: string;

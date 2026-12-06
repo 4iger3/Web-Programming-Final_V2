@@ -23,4 +23,6 @@ urlpatterns = [
     path("api/v1/", include("yachts.urls")),
     path("api/v1/", include("telemetry.urls")),
     path("api/v1/", include("bookings.urls")),
+    path("api/v1/", include("accounts.urls")),
+    path("api/v1/", include("notifications.urls")),
 ]

@@ -42,6 +42,8 @@ INSTALLED_APPS = [
     "yachts",
     "telemetry",
     "bookings",
+    "accounts",
+    "notifications",
 ]
 
 MIDDLEWARE = [
@@ -77,8 +79,8 @@ TEMPLATES = [
 
 WSGI_APPLICATION = "config.wsgi.application"
 
-# Relational SQLite database used solely for Django's internal admin/auth/migrations;
-# domain documents, bookings, shortlist, and telemetry cache live in Redis NoSQL.
+# Django auth, sessions, notifications, and internal migrations use SQLite;
+# yacht documents, bookings, shortlist, and telemetry cache live in Redis NoSQL.
 DATABASES = {
     "default": {
         "ENGINE": "django.db.backends.sqlite3",
@@ -112,7 +114,22 @@ CORS_ALLOWED_ORIGINS = [
     ).split(",")
     if origin.strip()
 ]
+CSRF_TRUSTED_ORIGINS = CORS_ALLOWED_ORIGINS
 CORS_ALLOW_CREDENTIALS = True
+
+# Keep anonymous browser sessions across visits without exposing the cookie to JavaScript.
+SESSION_COOKIE_AGE = 60 * 60 * 24 * 14
+SESSION_COOKIE_HTTPONLY = True
+SESSION_COOKIE_SAMESITE = "Lax"
+SESSION_COOKIE_SECURE = os.getenv(
+    "SESSION_COOKIE_SECURE",
+    str(not DEBUG),
+).lower() in ("1", "true", "yes")
+CSRF_COOKIE_SAMESITE = "Lax"
+CSRF_COOKIE_SECURE = os.getenv(
+    "CSRF_COOKIE_SECURE",
+    str(not DEBUG),
+).lower() in ("1", "true", "yes")
 
 # Django REST Framework & OpenAPI Configuration
 REST_FRAMEWORK = {
@@ -151,6 +168,17 @@ OPEN_METEO_MARINE_URL = os.getenv(
     "https://marine-api.open-meteo.com/v1/marine",
 )
 OPEN_METEO_TIMEOUT_SECONDS = float(os.getenv("OPEN_METEO_TIMEOUT_SECONDS", "8"))
+
+EMAIL_BACKEND = os.getenv(
+    "EMAIL_BACKEND",
+    "django.core.mail.backends.console.EmailBackend",
+)
+EMAIL_HOST = os.getenv("EMAIL_HOST", "")
+EMAIL_PORT = int(os.getenv("EMAIL_PORT", "587"))
+EMAIL_HOST_USER = os.getenv("EMAIL_HOST_USER", "")
+EMAIL_HOST_PASSWORD = os.getenv("EMAIL_HOST_PASSWORD", "")
+EMAIL_USE_TLS = os.getenv("EMAIL_USE_TLS", "True").lower() in ("1", "true", "yes")
+DEFAULT_FROM_EMAIL = os.getenv("DEFAULT_FROM_EMAIL", "Azure Helm <notifications@localhost>")
 
 LOGGING = {
     "version": 1,

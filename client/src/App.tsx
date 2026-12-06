@@ -1,30 +1,45 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   Anchor,
+  Bell,
   BookOpen,
   CalendarCheck2,
-  Compass,
   Heart,
+  LogIn,
+  LogOut,
   RefreshCw,
+  UserPlus,
 } from 'lucide-react';
 import {
   cancelBooking,
   fetchBookings,
+  fetchAvailabilitySubscriptions,
+  fetchCurrentUser,
   fetchFavorites,
   fetchFleet,
   fetchHealth,
+  fetchNotifications,
+  initializeSession,
+  logoutAccount,
+  markNotificationRead,
+  subscribeToAvailability,
   toggleFavorite,
+  unsubscribeFromAvailability,
+  type AuthUser,
+  type UserNotification,
 } from './api/client';
+import { AccountDialog } from './components/AccountDialog';
 import { BookingsDrawer } from './components/BookingsDrawer';
+import { NotificationsDrawer } from './components/NotificationsDrawer';
 import { YachtCard } from './components/YachtCard';
 import { YachtDetailModal } from './components/YachtDetailModal';
+import { YachtLocationsMap } from './components/YachtLocationsMap';
 import type { Booking, HealthResponse, UnitSystem, Yacht } from './types/yacht';
-import { formatTemp, formatWind } from './utils/units';
-
-const CLIENT_ID = 'interview-demo-guest';
 
 export const App: React.FC = () => {
   const [yachts, setYachts] = useState<Yacht[]>([]);
+  const [mapYachts, setMapYachts] = useState<Yacht[]>([]);
+  const [fleetTotal, setFleetTotal] = useState<number>(0);
   const [categories, setCategories] = useState<string[]>([]);
   const [selectedCategory, setSelectedCategory] = useState<string>('All');
   const [searchQuery, setSearchQuery] = useState<string>('');
@@ -32,11 +47,20 @@ export const App: React.FC = () => {
   const [maxPrice, setMaxPrice] = useState<number>(0);
   const [sortOrder, setSortOrder] = useState<string>('default');
   const [shortlistOnly, setShortlistOnly] = useState<boolean>(false);
-  const [units, setUnits] = useState<UnitSystem>('metric');
+  const units: UnitSystem = 'metric';
 
   const [favorites, setFavorites] = useState<string[]>([]);
   const [bookings, setBookings] = useState<Booking[]>([]);
+  const [bookingsLoaded, setBookingsLoaded] = useState<boolean>(false);
   const [health, setHealth] = useState<HealthResponse | null>(null);
+  const [sessionStatus, setSessionStatus] = useState<'loading' | 'active' | 'error'>('loading');
+  const [account, setAccount] = useState<AuthUser | null>(null);
+  const [showAccountDialog, setShowAccountDialog] = useState(false);
+  const [accountDialogMode, setAccountDialogMode] = useState<'login' | 'register'>('login');
+  const [showNotifications, setShowNotifications] = useState(false);
+  const [notifications, setNotifications] = useState<UserNotification[]>([]);
+  const [unreadNotifications, setUnreadNotifications] = useState(0);
+  const [availabilitySubscriptions, setAvailabilitySubscriptions] = useState<string[]>([]);
   const [selectedYacht, setSelectedYacht] = useState<Yacht | null>(null);
   const [drawerOpen, setDrawerOpen] = useState<boolean>(false);
 
@@ -53,8 +77,10 @@ export const App: React.FC = () => {
         maxPrice,
         search: searchQuery,
         sort: sortOrder,
+        includeConditions: false,
       });
       setYachts(data.results);
+      setFleetTotal(data.totalFleet);
       if (data.categories.length > 0) {
         setCategories(data.categories);
       }
@@ -70,13 +96,40 @@ export const App: React.FC = () => {
   }, [loadFleet]);
 
   useEffect(() => {
+    fetchFleet({ includeConditions: false })
+      .then((data) => {
+        setMapYachts(data.results);
+        setFleetTotal(data.totalFleet);
+      })
+      .catch(() => setMapYachts([]));
     fetchHealth().then(setHealth).catch(() => setHealth(null));
-    fetchFavorites(CLIENT_ID)
-      .then((res) => setFavorites(res.favorites))
-      .catch(() => {});
+    initializeSession()
+      .then(() => fetchCurrentUser())
+      .then(async (result) => {
+        const signedInUser = result.authenticated ? result.user : null;
+        setAccount(signedInUser);
+        const favoriteResponse = await fetchFavorites();
+        setFavorites(favoriteResponse.favorites);
+        if (signedInUser) {
+          const [subscriptionResponse, notificationResponse] = await Promise.all([
+            fetchAvailabilitySubscriptions(),
+            fetchNotifications(),
+          ]);
+          setAvailabilitySubscriptions(
+            subscriptionResponse.subscriptions.map((item) => item.yachtSlug)
+          );
+          setNotifications(notificationResponse.results);
+          setUnreadNotifications(notificationResponse.unreadCount);
+        }
+        setSessionStatus('active');
+      })
+      .catch(() => setSessionStatus('error'));
     fetchBookings()
-      .then((res) => setBookings(res.results))
-      .catch(() => {});
+      .then((res) => {
+        setBookings(res.results);
+        setBookingsLoaded(true);
+      })
+      .catch(() => setBookingsLoaded(false));
   }, []);
 
   const visibleYachts = useMemo(() => {
@@ -84,35 +137,105 @@ export const App: React.FC = () => {
     return yachts.filter((y) => favorites.includes(y.slug));
   }, [yachts, shortlistOnly, favorites]);
 
-  const fleetTelemetrySummary = useMemo(() => {
-    const withData = yachts.filter((y) => y.conditions?.marine && y.conditions?.weather);
-    if (withData.length === 0) return { avgSeaC: null, avgWindKmh: null };
-    const seaValues = withData
-      .map((y) => y.conditions?.marine?.seaTemperatureC)
-      .filter((v): v is number => typeof v === 'number');
-    const windValues = withData
-      .map((y) => y.conditions?.weather?.windSpeedKmh)
-      .filter((v): v is number => typeof v === 'number');
-
-    return {
-      avgSeaC: seaValues.length
-        ? seaValues.reduce((a, b) => a + b, 0) / seaValues.length
-        : null,
-      avgWindKmh: windValues.length
-        ? windValues.reduce((a, b) => a + b, 0) / windValues.length
-        : null,
-    };
-  }, [yachts]);
+  const availableYachts = useMemo(() => {
+    if (!bookingsLoaded) return null;
+    const now = new Date();
+    const today = [
+      now.getFullYear(),
+      String(now.getMonth() + 1).padStart(2, '0'),
+      String(now.getDate()).padStart(2, '0'),
+    ].join('-');
+    const bookedSlugs = new Set(
+      bookings
+        .filter(
+          (booking) =>
+            booking.status === 'confirmed' &&
+            booking.startDate <= today &&
+            booking.endDate > today
+        )
+        .map((booking) => booking.yachtSlug)
+    );
+    return Math.max(0, fleetTotal - bookedSlugs.size);
+  }, [bookings, bookingsLoaded, fleetTotal]);
 
   const handleToggleFavorite = async (slug: string) => {
     try {
-      const res = await toggleFavorite(CLIENT_ID, slug);
+      const res = await toggleFavorite(slug);
       setFavorites(res.favorites);
     } catch {
-      // Optimistic fallback if offline
-      setFavorites((prev) =>
-        prev.includes(slug) ? prev.filter((item) => item !== slug) : [...prev, slug]
+      setSessionStatus('error');
+    }
+  };
+
+  const handleAuthenticated = async (user: AuthUser) => {
+    setAccount(user);
+    setShowAccountDialog(false);
+    try {
+      const [favoriteResponse, subscriptionResponse, notificationResponse] = await Promise.all([
+        fetchFavorites(),
+        fetchAvailabilitySubscriptions(),
+        fetchNotifications(),
+      ]);
+      setFavorites(favoriteResponse.favorites);
+      setAvailabilitySubscriptions(
+        subscriptionResponse.subscriptions.map((item) => item.yachtSlug)
       );
+      setNotifications(notificationResponse.results);
+      setUnreadNotifications(notificationResponse.unreadCount);
+    } catch (reason) {
+      setSessionStatus('error');
+    }
+  };
+
+  const handleLogout = async () => {
+    try {
+      await logoutAccount();
+      await initializeSession();
+      setAccount(null);
+      setAvailabilitySubscriptions([]);
+      setNotifications([]);
+      setUnreadNotifications(0);
+      setFavorites([]);
+      setSessionStatus('active');
+    } catch {
+      setSessionStatus('error');
+    }
+  };
+
+  const handleSubscriptionToggle = async (slug: string, subscribed: boolean) => {
+    if (subscribed) {
+      await unsubscribeFromAvailability(slug);
+      setAvailabilitySubscriptions((current) => current.filter((item) => item !== slug));
+      return;
+    }
+    const subscription = await subscribeToAvailability(slug);
+    setAvailabilitySubscriptions((current) =>
+      current.includes(slug) ? current : [...current, subscription.yachtSlug]
+    );
+  };
+
+  const handleShowNotifications = async () => {
+    try {
+      const response = await fetchNotifications();
+      setNotifications(response.results);
+      setUnreadNotifications(response.unreadCount);
+      setShowNotifications(true);
+    } catch {
+      setSessionStatus('error');
+    }
+  };
+
+  const handleMarkNotificationRead = async (notificationId: number) => {
+    try {
+      await markNotificationRead(notificationId);
+      setNotifications((current) =>
+        current.map((item) =>
+          item.id === notificationId ? { ...item, read: true } : item
+        )
+      );
+      setUnreadNotifications((count) => Math.max(0, count - 1));
+    } catch {
+      setSessionStatus('error');
     }
   };
 
@@ -132,7 +255,7 @@ export const App: React.FC = () => {
             <div>
               <div className="site-header__title">Azure Helm</div>
               <div className="site-header__subtitle">
-                Mediterranean Yacht Charter &amp; Live Open-Meteo Marine Telemetry
+                Private Mediterranean yacht charters
               </div>
             </div>
           </div>
@@ -145,19 +268,63 @@ export const App: React.FC = () => {
                 }`}
               />
               <span>
-                {health?.status === 'healthy' ? 'Redis NoSQL Connected' : 'Checking API'}
+                {health?.status === 'healthy' ? 'Fleet service online' : 'Checking service'}
+              </span>
+            </div>
+            <div className="health-chip" aria-live="polite">
+              <span
+                className={`health-chip__dot ${
+                  sessionStatus === 'active' ? '' : 'health-chip__dot--degraded'
+                }`}
+              />
+              <span>
+                {account
+                  ? `Signed in as ${account.username}`
+                  : sessionStatus === 'active'
+                    ? 'Guest session active'
+                  : sessionStatus === 'loading'
+                    ? 'Starting guest session'
+                    : 'Guest session unavailable'}
               </span>
             </div>
 
-            <button
-              type="button"
-              className="btn btn--ghost"
-              onClick={() => setUnits((u) => (u === 'metric' ? 'nautical' : 'metric'))}
-              title="Toggle Metric (°C, km/h) vs Nautical (°F, knots)"
-            >
-              <Compass size={15} />
-              {units === 'metric' ? '°C / km/h' : '°F / knots'}
-            </button>
+            {account ? (
+              <>
+                <button type="button" className="btn btn--ghost" onClick={handleShowNotifications}>
+                  <Bell size={15} />
+                  Notifications ({unreadNotifications})
+                </button>
+                <button type="button" className="btn btn--ghost" onClick={handleLogout}>
+                  <LogOut size={15} />
+                  Sign out
+                </button>
+              </>
+            ) : (
+              <>
+                <button
+                  type="button"
+                  className="btn btn--ghost"
+                  onClick={() => {
+                    setAccountDialogMode('login');
+                    setShowAccountDialog(true);
+                  }}
+                >
+                  <LogIn size={15} />
+                  Sign in
+                </button>
+                <button
+                  type="button"
+                  className="btn btn--ghost"
+                  onClick={() => {
+                    setAccountDialogMode('register');
+                    setShowAccountDialog(true);
+                  }}
+                >
+                  <UserPlus size={15} />
+                  Register
+                </button>
+              </>
+            )}
 
             <button
               type="button"
@@ -182,31 +349,15 @@ export const App: React.FC = () => {
       </header>
 
       <section className="hero">
-        <div className="hero__inner">
-          <div>
-            <span className="eyebrow">Python Django REST &bull; Redis NoSQL &bull; Open-Meteo</span>
-            <h1 className="hero__heading">
-              Curated Yacht Charters Backed by Real-Time Marine Telemetry
-            </h1>
-            <p className="hero__lead">
-              Inspect five flagship vessels moored across Monaco, Cannes, Mallorca, Split, and Corfu.
-              Click any yacht to open its full specifications, live Open-Meteo Marine wave &amp; sea
-              temperature feed, local atmospheric weather, and instant reservation engine.
-            </p>
-          </div>
-
+        <div className="hero__inner hero__inner--summary">
           <div className="hero__metrics">
             <div className="hero__metric-card">
-              <span>Active Fleet</span>
-              <strong>{yachts.length} Yachts</strong>
+              <span>Total yachts</span>
+              <strong>{fleetTotal} yachts</strong>
             </div>
             <div className="hero__metric-card">
-              <span>Avg Sea Temp</span>
-              <strong>{formatTemp(fleetTelemetrySummary.avgSeaC, units)}</strong>
-            </div>
-            <div className="hero__metric-card">
-              <span>Avg Mooring Wind</span>
-              <strong>{formatWind(fleetTelemetrySummary.avgWindKmh, units)}</strong>
+              <span>Available now</span>
+              <strong>{availableYachts === null ? '—' : `${availableYachts} yachts`}</strong>
             </div>
           </div>
         </div>
@@ -309,10 +460,9 @@ export const App: React.FC = () => {
 
         <div className="results-meta">
           <span>
-            Showing <strong>{visibleYachts.length}</strong> curated yachts with live Open-Meteo
-            Marine &amp; Weather conditions
+            Showing <strong>{visibleYachts.length}</strong> yachts
           </span>
-          <span>Click any vessel card to open its full dossier &amp; booking modal</span>
+          <span>Open a yacht to see local weather, sea conditions, and booking details</span>
         </div>
 
         {error ? (
@@ -325,7 +475,7 @@ export const App: React.FC = () => {
           </div>
         ) : loading ? (
           <div className="empty-state">
-            <p>Synchronizing fleet documents from Redis &amp; querying Open-Meteo APIs...</p>
+            <p>Loading yachts and current availability...</p>
           </div>
         ) : visibleYachts.length === 0 ? (
           <div className="empty-state">
@@ -351,7 +501,6 @@ export const App: React.FC = () => {
               <YachtCard
                 key={yacht.slug}
                 yacht={yacht}
-                units={units}
                 isFavorite={favorites.includes(yacht.slug)}
                 onSelect={setSelectedYacht}
                 onToggleFavorite={handleToggleFavorite}
@@ -361,10 +510,30 @@ export const App: React.FC = () => {
         )}
       </main>
 
+      <section className="yacht-map-section" aria-labelledby="yacht-map-title">
+        <div className="yacht-map-section__intro">
+          <div>
+            <span className="eyebrow">Mediterranean ports</span>
+            <h2 id="yacht-map-title">Explore yacht locations</h2>
+          </div>
+          <p>
+            Markers show each yacht's listed home port, not live onboard GPS tracking.
+            Select a marker to preview the yacht and open its details.
+          </p>
+        </div>
+        {mapYachts.length > 0 ? (
+          <YachtLocationsMap yachts={mapYachts} onSelect={setSelectedYacht} />
+        ) : (
+          <div className="yacht-map-section__unavailable" role="status">
+            Yacht locations are temporarily unavailable.
+          </div>
+        )}
+      </section>
+
       <footer className="site-footer">
         <div className="site-footer__inner">
           <span>
-            Azure Helm &bull; Python/Django REST + Redis NoSQL + React/TypeScript + SASS/PostCSS
+            Azure Helm &bull; Private Mediterranean yacht charters
           </span>
           <span>
             Marine &amp; Weather Data:{' '}
@@ -383,9 +552,16 @@ export const App: React.FC = () => {
         <YachtDetailModal
           yacht={selectedYacht}
           units={units}
+          isAuthenticated={Boolean(account)}
           isFavorite={favorites.includes(selectedYacht.slug)}
+          isAvailabilitySubscribed={availabilitySubscriptions.includes(selectedYacht.slug)}
           onClose={() => setSelectedYacht(null)}
           onToggleFavorite={handleToggleFavorite}
+          onToggleAvailabilitySubscription={handleSubscriptionToggle}
+          onRequestSignIn={() => {
+            setAccountDialogMode('login');
+            setShowAccountDialog(true);
+          }}
           onBookingCreated={(booking) => setBookings((prev) => [booking, ...prev])}
         />
       )}
@@ -396,6 +572,20 @@ export const App: React.FC = () => {
         onClose={() => setDrawerOpen(false)}
         onCancelBooking={handleCancelBooking}
       />
+      {showAccountDialog && (
+        <AccountDialog
+          onClose={() => setShowAccountDialog(false)}
+          onAuthenticated={handleAuthenticated}
+          initialMode={accountDialogMode}
+        />
+      )}
+      {showNotifications && (
+        <NotificationsDrawer
+          notifications={notifications}
+          onClose={() => setShowNotifications(false)}
+          onMarkRead={handleMarkNotificationRead}
+        />
+      )}
     </div>
   );
 };

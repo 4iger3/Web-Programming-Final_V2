@@ -248,8 +248,182 @@
     h4 {
       font-size: rem(12);
       color: $color-text-secondary;
-      margin-bottom: $space-2;
     }
+  }
+}
+
+.weather-flip-card {
+  display: grid;
+  perspective: 1200px;
+
+  &__inner {
+    display: grid;
+    transform-style: preserve-3d;
+    transition: transform 0.65s cubic-bezier(0.2, 0.75, 0.25, 1);
+  }
+
+  &--flipped &__inner {
+    transform: rotateY(180deg);
+  }
+
+  &__face {
+    grid-area: 1 / 1;
+    min-width: 0;
+    backface-visibility: hidden;
+    border-radius: $radius-lg;
+
+    .telemetry-panel {
+      height: 100%;
+    }
+
+    &--back {
+      transform: rotateY(180deg);
+      background: $color-surface-card;
+    }
+  }
+
+  &__actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: $space-2;
+  }
+
+  &__empty {
+    padding: $space-5;
+    color: $color-text-secondary;
+    text-align: center;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    &__inner {
+      transition-duration: 0.01ms;
+    }
+  }
+}
+
+.sailing-forecast {
+  &__header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: $space-3;
+    margin-bottom: $space-3;
+
+    p {
+      margin-top: 4px;
+      color: $color-text-muted;
+      font-size: rem(11);
+    }
+  }
+
+  &__legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: $space-3;
+    color: $color-text-secondary;
+    font-size: rem(11);
+  }
+
+  &__swatch {
+    display: inline-block;
+    width: 10px;
+    height: 10px;
+    margin-right: 4px;
+    border-radius: 50%;
+    vertical-align: -1px;
+
+    &--wave { background: $color-ocean-600; }
+    &--wind { background: $color-gold-600; }
+  }
+
+  &__scroll {
+    overflow-x: auto;
+
+    svg {
+      display: block;
+      width: 100%;
+      min-width: 700px;
+      overflow: visible;
+    }
+  }
+
+  &__gridline {
+    stroke: #e2e8f0;
+    stroke-width: 1;
+  }
+
+  &__axis-label,
+  &__time-label {
+    fill: $color-text-muted;
+    font-size: 10px;
+  }
+
+  &__line {
+    fill: none;
+    stroke-width: 2.5;
+    stroke-linejoin: round;
+    stroke-linecap: round;
+
+    &--wave { stroke: $color-ocean-600; }
+    &--wind {
+      stroke: $color-gold-600;
+      stroke-dasharray: 6 4;
+    }
+  }
+
+  &__point {
+    stroke: #fff;
+    stroke-width: 1;
+
+    &--wave { fill: $color-ocean-600; }
+    &--wind { fill: $color-gold-600; }
+  }
+
+  &__peaks {
+    display: flex;
+    justify-content: space-between;
+    gap: $space-3;
+    margin-top: $space-2;
+    color: $color-text-secondary;
+    font-size: rem(11);
+
+    strong { color: $color-navy-900; }
+  }
+}
+
+.sailing-forecast--wind-only {
+  padding: $space-3;
+  background: linear-gradient(160deg, #f0f7ff 0%, #ffffff 100%);
+  border: 1px solid #cce0f5;
+  border-radius: $radius-md;
+
+  .sailing-forecast__scroll {
+    overflow: hidden;
+  }
+
+  .sailing-forecast__toolbar {
+    display: flex;
+    justify-content: flex-end;
+    margin-bottom: $space-2;
+  }
+
+  .sailing-forecast__back {
+    font-weight: 700;
+    white-space: nowrap;
+  }
+
+  .sailing-forecast__swatch--wind {
+    background: #111827;
+  }
+
+  .sailing-forecast__line--wind {
+    stroke: #111827;
+    stroke-dasharray: none;
+  }
+
+  .sailing-forecast__point--wind {
+    fill: #111827;
   }
 }
 
@@ -266,6 +440,10 @@
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: $space-3;
+
+    &--phone {
+      grid-template-columns: minmax(0, 1fr);
+    }
   }
 
   &__field {
@@ -337,6 +515,17 @@
     font-weight: 700;
   }
 
+  &__close {
+    align-self: flex-start;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: $color-text-secondary;
+    font-size: rem(12);
+    text-decoration: underline;
+    cursor: pointer;
+  }
+
   &__alert {
     padding: $space-2 $space-3;
     border-radius: $radius-sm;
@@ -352,6 +541,87 @@
       background: rgba(15, 159, 110, 0.12);
       color: $color-status-optimal;
     }
+  }
+}
+
+.booking-entry {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: $space-2;
+
+  &__button {
+    width: 400px;
+    max-width: 100%;
+    height: 100px;
+    padding: $space-4 $space-6;
+    font-size: rem(22);
+    font-weight: 700;
+    border-radius: $radius-lg;
+
+    @include respond-below(sm) {
+      width: 100%;
+      height: 84px;
+      font-size: rem(19);
+    }
+  }
+
+  &__hint {
+    color: $color-text-muted;
+    font-size: rem(12);
+  }
+}
+
+.phone-input {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  border: 1px solid $color-border-subtle;
+  border-radius: $radius-sm;
+  background: $color-surface-card;
+  overflow: hidden;
+
+  &:focus-within {
+    @include focus-ring;
+  }
+
+  &__flag {
+    flex: 0 0 auto;
+    padding-left: 10px;
+    font-size: 1.2rem;
+    line-height: 1;
+  }
+
+  select {
+    width: 48px;
+    min-width: 48px;
+    padding: 9px 2px;
+    border: 0;
+    background: transparent;
+    color: $color-text-primary;
+    font-size: rem(12);
+    cursor: pointer;
+  }
+
+  &__dial-code {
+    padding: 0 9px;
+    border-left: 1px solid $color-border-subtle;
+    color: $color-text-secondary;
+    font-size: rem(13);
+    white-space: nowrap;
+  }
+
+  input {
+    min-width: 0;
+    border: 0 !important;
+    background: transparent !important;
+    box-shadow: none !important;
+  }
+
+  &__hint {
+    color: $color-text-muted;
+    font-size: rem(11);
+    line-height: 1.4;
   }
 }
 

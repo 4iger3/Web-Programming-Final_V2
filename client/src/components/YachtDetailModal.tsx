@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { getCountryCallingCode, isValidPhoneNumber, type CountryCode } from 'libphonenumber-js';
 import {
   Anchor,
   CheckCircle2,
@@ -21,13 +22,18 @@ import {
 import type { Booking, UnitSystem, Yacht, YachtConditions } from '../types/yacht';
 import { formatCurrencyEur, formatTemp, formatWind } from '../utils/units';
 import { HourlyMarineChart } from './HourlyMarineChart';
+import { GuestPhoneField } from './GuestPhoneField';
 
 interface YachtDetailModalProps {
   yacht: Yacht;
   units: UnitSystem;
+  isAuthenticated: boolean;
   isFavorite: boolean;
+  isAvailabilitySubscribed: boolean;
   onClose: () => void;
   onToggleFavorite: (slug: string) => void;
+  onToggleAvailabilitySubscription: (slug: string, subscribed: boolean) => Promise<void>;
+  onRequestSignIn: () => void;
   onBookingCreated: (booking: Booking) => void;
 }
 
@@ -201,9 +207,13 @@ const GalleryCarousel: React.FC<GalleryCarouselProps> = ({ images, onClose }) =>
 export const YachtDetailModal: React.FC<YachtDetailModalProps> = ({
   yacht,
   units,
+  isAuthenticated,
   isFavorite,
+  isAvailabilitySubscribed,
   onClose,
   onToggleFavorite,
+  onToggleAvailabilitySubscription,
+  onRequestSignIn,
   onBookingCreated,
 }) => {
   const [conditions, setConditions] = useState<YachtConditions | undefined>(yacht.conditions);
@@ -213,19 +223,38 @@ export const YachtDetailModal: React.FC<YachtDetailModalProps> = ({
 
   const [guestName, setGuestName] = useState('');
   const [guestEmail, setGuestEmail] = useState('');
+  const [phoneCountry, setPhoneCountry] = useState<CountryCode>('LV');
+  const [guestPhone, setGuestPhone] = useState('');
+  const [reservationOpen, setReservationOpen] = useState(false);
+  const [reservationRequested, setReservationRequested] = useState(false);
   const [guestsCount, setGuestsCount] = useState<number>(Math.min(4, yacht.guests));
   const [startDate, setStartDate] = useState<string>(getDefaultDateOffset(2));
   const [endDate, setEndDate] = useState<string>(getDefaultDateOffset(5));
   const [skipperRequired, setSkipperRequired] = useState<boolean>(!isSuperyacht(yacht));
   const [chefRequired, setChefRequired] = useState<boolean>(false);
   const [notes, setNotes] = useState('');
+  const [showWindForecast, setShowWindForecast] = useState(false);
+  const windForecastButtonRef = useRef<HTMLButtonElement>(null);
+  const currentConditionsButtonRef = useRef<HTMLButtonElement>(null);
+  const focusFlipButtonRef = useRef<'wind' | 'conditions' | null>(null);
   const [submitting, setSubmitting] = useState<boolean>(false);
   const [bookingFeedback, setBookingFeedback] = useState<{
     type: 'success' | 'error';
     message: string;
   } | null>(null);
+  const [availabilityFeedback, setAvailabilityFeedback] = useState<string | null>(null);
+  const [availabilityBusy, setAvailabilityBusy] = useState(false);
 
   const galleryImages = useMemo(() => getGalleryImages(yacht), [yacht]);
+
+  useEffect(() => {
+    if (focusFlipButtonRef.current === null) return;
+    const ref = focusFlipButtonRef.current === 'wind'
+      ? currentConditionsButtonRef
+      : windForecastButtonRef;
+    ref.current?.focus();
+    focusFlipButtonRef.current = null;
+  }, [showWindForecast]);
 
   useEffect(() => {
     let active = true;
@@ -258,6 +287,13 @@ export const YachtDetailModal: React.FC<YachtDetailModalProps> = ({
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [onClose]);
 
+  useEffect(() => {
+    if (isAuthenticated && reservationRequested) {
+      setReservationOpen(true);
+      setReservationRequested(false);
+    }
+  }, [isAuthenticated, reservationRequested]);
+
   const charterEstimate = useMemo(() => {
     const start = new Date(startDate);
     const end = new Date(endDate);
@@ -265,9 +301,11 @@ export const YachtDetailModal: React.FC<YachtDetailModalProps> = ({
     const days = Math.max(0, Math.round(diffMs / (1000 * 60 * 60 * 24)));
     const base = days * yacht.dailyRateEur;
     const skipper = !isSuperyacht(yacht) && skipperRequired ? days * 350 : 0;
-    const chef = chefRequired ? days * 200 : 0;
+    const chef = !isSuperyacht(yacht) && chefRequired ? days * 200 : 0;
     return { days, base, skipper, chef, total: base + skipper + chef };
   }, [startDate, endDate, skipperRequired, chefRequired, yacht]);
+
+  const internationalPhone = `+${getCountryCallingCode(phoneCountry)}${guestPhone.replace(/\D/g, '')}`;
 
   const handleRefreshTelemetry = async () => {
     setRefreshingMeteo(true);
@@ -282,17 +320,30 @@ export const YachtDetailModal: React.FC<YachtDetailModalProps> = ({
   const handleBookingSubmit = async (event: React.FormEvent) => {
     event.preventDefault();
     setBookingFeedback(null);
+    if (!isAuthenticated) {
+      setReservationRequested(true);
+      onRequestSignIn();
+      return;
+    }
+    if (!isValidPhoneNumber(internationalPhone)) {
+      setBookingFeedback({
+        type: 'error',
+        message: 'Enter a valid phone number for the selected country.',
+      });
+      return;
+    }
     setSubmitting(true);
     try {
       const created = await createBooking({
         yachtSlug: yacht.slug,
         guestName,
         guestEmail,
+        guestPhone: internationalPhone,
         guestsCount,
         startDate,
         endDate,
         skipperRequired: !isSuperyacht(yacht) && skipperRequired,
-        chefRequired,
+        chefRequired: !isSuperyacht(yacht) && chefRequired,
         notes,
       });
       setYachtBookings((prev) => [created, ...prev]);
@@ -303,6 +354,7 @@ export const YachtDetailModal: React.FC<YachtDetailModalProps> = ({
       });
       setGuestName('');
       setGuestEmail('');
+      setGuestPhone('');
       setNotes('');
     } catch (err) {
       setBookingFeedback({
@@ -314,10 +366,54 @@ export const YachtDetailModal: React.FC<YachtDetailModalProps> = ({
     }
   };
 
+  const handleReserveDates = () => {
+    if (!isAuthenticated) {
+      setReservationRequested(true);
+      onRequestSignIn();
+      return;
+    }
+    setReservationOpen(true);
+  };
+
   const marine = conditions?.marine;
   const weather = conditions?.weather;
   const suitability = conditions?.suitability;
+  const hasWindForecast = (conditions?.hourly?.filter((point) => point.windSpeedKmh !== null).length ?? 0) >= 2;
   const superyacht = isSuperyacht(yacht);
+  const today = new Date().toISOString().slice(0, 10);
+  const activeBooking = yachtBookings
+    .filter(
+      (booking) =>
+        booking.status === 'confirmed' &&
+        booking.startDate <= today &&
+        booking.endDate > today
+    )
+    .sort((left, right) => right.endDate.localeCompare(left.endDate))[0];
+
+  const handleAvailabilityToggle = async () => {
+    if (!isAuthenticated) {
+      onRequestSignIn();
+      return;
+    }
+    setAvailabilityBusy(true);
+    setAvailabilityFeedback(null);
+    try {
+      await onToggleAvailabilitySubscription(yacht.slug, isAvailabilitySubscribed);
+      setAvailabilityFeedback(
+        isAvailabilitySubscribed
+          ? 'Availability notifications removed.'
+          : `You will be notified by email and in the site. ${
+              activeBooking ? `Expected release: ${activeBooking.endDate}.` : ''
+            }`
+      );
+    } catch (reason) {
+      setAvailabilityFeedback(
+        reason instanceof Error ? reason.message : 'Unable to update notification subscription.'
+      );
+    } finally {
+      setAvailabilityBusy(false);
+    }
+  };
 
   return (
     <div
@@ -368,6 +464,38 @@ export const YachtDetailModal: React.FC<YachtDetailModalProps> = ({
 
             <p className="yacht-modal__description">{yacht.description}</p>
 
+            <section className="availability-alert" aria-label="Availability notifications">
+              <div>
+                <strong>Availability alerts</strong>
+                <p>
+                  {activeBooking
+                    ? `This yacht is booked until ${activeBooking.endDate}. Get an alert when it is expected to be free and a reminder 3 days beforehand.`
+                    : 'Registered users can subscribe to alerts when a yacht is currently booked.'}
+                </p>
+              </div>
+              {activeBooking && (
+                <button
+                  type="button"
+                  className="btn btn--outline"
+                  disabled={availabilityBusy}
+                  onClick={handleAvailabilityToggle}
+                >
+                  {availabilityBusy
+                    ? 'Saving…'
+                    : isAvailabilitySubscribed
+                      ? 'Remove alert'
+                      : isAuthenticated
+                        ? 'Notify me'
+                        : 'Sign in to get alerts'}
+                </button>
+              )}
+              {availabilityFeedback && (
+                <p className="availability-alert__feedback" role="status">
+                  {availabilityFeedback}
+                </p>
+              )}
+            </section>
+
             <div className="yacht-modal__specs-grid">
               <div className="yacht-modal__spec-box">
                 <span>Length (LOA)</span>
@@ -410,7 +538,25 @@ export const YachtDetailModal: React.FC<YachtDetailModalProps> = ({
               ))}
             </ul>
 
-            {/* ── Booking Form ── */}
+            <div className="booking-entry">
+              {!reservationOpen && (
+                <button
+                  type="button"
+                  className="btn btn--primary booking-entry__button"
+                  onClick={handleReserveDates}
+                >
+                  Reserve Yacht Dates
+                </button>
+              )}
+              {!isAuthenticated && !reservationOpen && (
+                <p className="booking-entry__hint">
+                  Sign in or create an account to request a reservation.
+                </p>
+              )}
+            </div>
+
+            {/* Booking details are only available to authenticated users. */}
+            {isAuthenticated && reservationOpen && (
             <form className="booking-card" onSubmit={handleBookingSubmit}>
               <div className="yacht-modal__section-title">
                 <span>Instant Charter Reservation</span>
@@ -418,6 +564,13 @@ export const YachtDetailModal: React.FC<YachtDetailModalProps> = ({
                   Persisted in Redis NoSQL
                 </span>
               </div>
+              <button
+                type="button"
+                className="booking-card__close"
+                onClick={() => setReservationOpen(false)}
+              >
+                Back to yacht details
+              </button>
 
               <div className="booking-card__row">
                 <div className="booking-card__field">
@@ -443,6 +596,15 @@ export const YachtDetailModal: React.FC<YachtDetailModalProps> = ({
                     onChange={(e) => setGuestEmail(e.target.value)}
                   />
                 </div>
+              </div>
+
+              <div className="booking-card__row booking-card__row--phone">
+                <GuestPhoneField
+                  country={phoneCountry}
+                  nationalNumber={guestPhone}
+                  onCountryChange={setPhoneCountry}
+                  onNationalNumberChange={setGuestPhone}
+                />
               </div>
 
               <div className="booking-card__row">
@@ -512,15 +674,17 @@ export const YachtDetailModal: React.FC<YachtDetailModalProps> = ({
                 </div>
               )}
 
-              {/* Chef option — available for all yachts */}
-              <label className="booking-card__checkbox">
-                <input
-                  type="checkbox"
-                  checked={chefRequired}
-                  onChange={(e) => setChefRequired(e.target.checked)}
-                />
-                Add private on-board chef (+€200 / day)
-              </label>
+              {/* Chef option — not needed when a full professional crew is included */}
+              {!superyacht && (
+                <label className="booking-card__checkbox">
+                  <input
+                    type="checkbox"
+                    checked={chefRequired}
+                    onChange={(e) => setChefRequired(e.target.checked)}
+                  />
+                  Add private on-board chef (+€200 / day)
+                </label>
+              )}
 
               {/* Pricing summary */}
               <div className="booking-card__summary">
@@ -536,7 +700,7 @@ export const YachtDetailModal: React.FC<YachtDetailModalProps> = ({
                     <span>{formatCurrencyEur(charterEstimate.skipper)}</span>
                   </div>
                 )}
-                {charterEstimate.chef > 0 && (
+                {!superyacht && charterEstimate.chef > 0 && (
                   <div>
                     <span>Private Chef</span>
                     <span>{formatCurrencyEur(charterEstimate.chef)}</span>
@@ -562,7 +726,7 @@ export const YachtDetailModal: React.FC<YachtDetailModalProps> = ({
                 className="btn btn--primary"
                 disabled={submitting || charterEstimate.days <= 0}
               >
-                {submitting ? 'Confirming Reservation...' : 'Reserve Yacht Dates'}
+                {submitting ? 'Confirming Reservation...' : 'Confirm Reservation'}
               </button>
 
               {yachtBookings.length > 0 && (
@@ -572,112 +736,176 @@ export const YachtDetailModal: React.FC<YachtDetailModalProps> = ({
                 </div>
               )}
             </form>
+            )}
           </div>
 
           {/* Right Column: Live Open-Meteo Marine & Weather Telemetry */}
           <div className="yacht-modal__section">
-            <div className="telemetry-panel">
-              <div className="telemetry-panel__header">
-                <div>
-                  <h3 style={{ fontSize: '1rem' }}>Live Open-Meteo Telemetry</h3>
-                  <div className="telemetry-panel__meta">
-                    {conditions?.source === 'open-meteo-live'
-                      ? `Marine + Weather API • ${conditions.cacheStatus}`
-                      : 'Upstream fallback'}
-                  </div>
-                </div>
-                <button
-                  type="button"
-                  className="btn btn--outline"
-                  onClick={handleRefreshTelemetry}
-                  disabled={refreshingMeteo}
+            <div className={`weather-flip-card${showWindForecast ? ' weather-flip-card--flipped' : ''}`}>
+              <div className="weather-flip-card__inner">
+                <section
+                  className="weather-flip-card__face"
+                  aria-label="Current marine and weather conditions"
+                  aria-hidden={showWindForecast}
+                  inert={showWindForecast}
                 >
-                  <RefreshCw size={14} className={refreshingMeteo ? 'spin' : ''} />
-                  {refreshingMeteo ? 'Syncing...' : 'Refresh Live'}
-                </button>
-              </div>
+                  <div className="telemetry-panel">
+                    <div className="telemetry-panel__header">
+                      <div>
+                        <h3 style={{ fontSize: '1rem' }}>Live Open-Meteo Telemetry</h3>
+                        <div className="telemetry-panel__meta">
+                          {conditions?.source === 'open-meteo-live'
+                            ? `Marine + Weather API • ${conditions.cacheStatus}`
+                            : 'Upstream fallback'}
+                        </div>
+                      </div>
+                      <div className="weather-flip-card__actions">
+                        <button
+                          type="button"
+                          className="btn btn--outline"
+                          ref={windForecastButtonRef}
+                          onClick={() => {
+                            focusFlipButtonRef.current = 'wind';
+                            setShowWindForecast(true);
+                          }}
+                          aria-label="Show wind forecast"
+                        >
+                          <Wind size={14} /> Wind Forecast
+                        </button>
+                        <button
+                          type="button"
+                          className="btn btn--outline"
+                          onClick={handleRefreshTelemetry}
+                          disabled={refreshingMeteo}
+                        >
+                          <RefreshCw size={14} className={refreshingMeteo ? 'spin' : ''} />
+                          {refreshingMeteo ? 'Syncing...' : 'Refresh Live'}
+                        </button>
+                      </div>
+                    </div>
 
-              {suitability && (
-                <div
-                  style={{
-                    padding: '12px',
-                    borderRadius: '12px',
-                    background: '#ffffff',
-                    border: '1px solid #d7e1ee',
-                    display: 'flex',
-                    flexDirection: 'column',
-                    gap: '6px',
-                  }}
-                >
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                    <span style={{ fontSize: '0.8rem', fontWeight: 700, color: '#0b1f3a' }}>
-                      Sailing Suitability Index
-                    </span>
-                    <span className={`suitability-badge--${suitability.tone}`}>
-                      <Compass size={12} />
-                      {suitability.rating} ({suitability.score}/100)
-                    </span>
+                    {suitability && (
+                      <div
+                        style={{
+                          padding: '12px',
+                          borderRadius: '12px',
+                          background: '#ffffff',
+                          border: '1px solid #d7e1ee',
+                          display: 'flex',
+                          flexDirection: 'column',
+                          gap: '6px',
+                        }}
+                      >
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                          <span style={{ fontSize: '0.8rem', fontWeight: 700, color: '#0b1f3a' }}>
+                            Sailing Suitability Index
+                          </span>
+                          <span className={`suitability-badge--${suitability.tone}`}>
+                            <Compass size={12} />
+                            {suitability.rating} ({suitability.score}/100)
+                          </span>
+                        </div>
+                        <p style={{ fontSize: '0.8rem', color: '#475569' }}>{suitability.summary}</p>
+                      </div>
+                    )}
+
+                    <div className="telemetry-panel__grid">
+                      <div className="telemetry-panel__metric">
+                        <span><Waves size={13} /> Wave Height &amp; Period</span>
+                        <strong>
+                          {marine?.waveHeightM !== null && marine?.waveHeightM !== undefined
+                            ? `${marine.waveHeightM.toFixed(2)} m`
+                            : '—'}
+                        </strong>
+                        <small>
+                          {marine?.wavePeriodS ? `${marine.wavePeriodS}s period` : 'Period —'}{' '}
+                          {marine?.waveCardinal ? `• ${marine.waveCardinal}` : ''}
+                        </small>
+                      </div>
+
+                      <div className="telemetry-panel__metric">
+                        <span><Waves size={13} /> Sea Surface Temp</span>
+                        <strong>{formatTemp(marine?.seaTemperatureC, units)}</strong>
+                        <small>
+                          Swell:{' '}
+                          {marine?.swellHeightM !== null && marine?.swellHeightM !== undefined
+                            ? `${marine.swellHeightM.toFixed(2)} m`
+                            : '—'}
+                        </small>
+                      </div>
+
+                      <div className="telemetry-panel__metric">
+                        <span><Wind size={13} /> Wind &amp; Gusts</span>
+                        <strong>{formatWind(weather?.windSpeedKmh, units)}</strong>
+                        <small>
+                          {weather?.windCardinal ?? '—'} • Gusts {formatWind(weather?.windGustsKmh, units)}
+                        </small>
+                      </div>
+
+                      <div className="telemetry-panel__metric">
+                        <span><Thermometer size={13} /> Local Air Weather</span>
+                        <strong>{formatTemp(weather?.temperatureC, units)}</strong>
+                        <small>
+                          {weather?.condition.label ?? 'Unavailable'} • Humidity{' '}
+                          {weather?.humidityPercent ?? '—'}%
+                        </small>
+                      </div>
+                    </div>
+
+                    {loadingDetail && !conditions?.hourly?.length && (
+                      <p style={{ fontSize: '0.8rem', color: '#64748b' }}>
+                        Loading the next 72 hours of weather forecast...
+                      </p>
+                    )}
+
+                    <div style={{ fontSize: '0.72rem', color: '#64748b' }}>
+                      Attribution: {yacht.imageAttribution}. Marine &amp; atmospheric telemetry synced
+                      via Open-Meteo Marine &amp; Forecast REST APIs.
+                    </div>
                   </div>
-                  <p style={{ fontSize: '0.8rem', color: '#475569' }}>{suitability.summary}</p>
-                </div>
-              )}
+                </section>
 
-              <div className="telemetry-panel__grid">
-                <div className="telemetry-panel__metric">
-                  <span><Waves size={13} /> Wave Height &amp; Period</span>
-                  <strong>
-                    {marine?.waveHeightM !== null && marine?.waveHeightM !== undefined
-                      ? `${marine.waveHeightM.toFixed(2)} m`
-                      : '—'}
-                  </strong>
-                  <small>
-                    {marine?.wavePeriodS ? `${marine.wavePeriodS}s period` : 'Period —'}{' '}
-                    {marine?.waveCardinal ? `• ${marine.waveCardinal}` : ''}
-                  </small>
-                </div>
-
-                <div className="telemetry-panel__metric">
-                  <span><Waves size={13} /> Sea Surface Temp</span>
-                  <strong>{formatTemp(marine?.seaTemperatureC, units)}</strong>
-                  <small>
-                    Swell:{' '}
-                    {marine?.swellHeightM !== null && marine?.swellHeightM !== undefined
-                      ? `${marine.swellHeightM.toFixed(2)} m`
-                      : '—'}
-                  </small>
-                </div>
-
-                <div className="telemetry-panel__metric">
-                  <span><Wind size={13} /> Wind &amp; Gusts</span>
-                  <strong>{formatWind(weather?.windSpeedKmh, units)}</strong>
-                  <small>
-                    {weather?.windCardinal ?? '—'} • Gusts {formatWind(weather?.windGustsKmh, units)}
-                  </small>
-                </div>
-
-                <div className="telemetry-panel__metric">
-                  <span><Thermometer size={13} /> Local Air Weather</span>
-                  <strong>{formatTemp(weather?.temperatureC, units)}</strong>
-                  <small>
-                    {weather?.condition.label ?? 'Unavailable'} • Humidity{' '}
-                    {weather?.humidityPercent ?? '—'}%
-                  </small>
-                </div>
-              </div>
-
-              {loadingDetail && !conditions?.hourly?.length ? (
-                <p style={{ fontSize: '0.8rem', color: '#64748b' }}>
-                  Loading 16-hour marine wave &amp; wind trend...
-                </p>
-              ) : (
-                conditions?.hourly && (
-                  <HourlyMarineChart hourly={conditions.hourly} units={units} />
-                )
-              )}
-
-              <div style={{ fontSize: '0.72rem', color: '#64748b' }}>
-                Attribution: {yacht.imageAttribution}. Marine &amp; atmospheric telemetry synced
-                via Open-Meteo Marine &amp; Forecast REST APIs.
+                <section
+                  className="weather-flip-card__face weather-flip-card__face--back"
+                  aria-label="Wind forecast"
+                  aria-hidden={!showWindForecast}
+                  inert={!showWindForecast}
+                >
+                  {hasWindForecast && conditions?.hourly && (
+                    <HourlyMarineChart
+                      hourly={conditions.hourly}
+                      units={units}
+                      timezone={conditions.timezone}
+                      windOnly
+                      onShowConditions={() => {
+                        focusFlipButtonRef.current = 'conditions';
+                        setShowWindForecast(false);
+                      }}
+                      backButtonRef={currentConditionsButtonRef}
+                    />
+                  )}
+                  {!hasWindForecast && (
+                    <div className="weather-flip-card__empty">
+                      <p>
+                        {loadingDetail
+                          ? 'Loading the next 72 hours of wind forecast...'
+                          : 'Wind forecast is unavailable.'}
+                      </p>
+                      <button
+                        type="button"
+                        className="btn btn--outline"
+                        ref={currentConditionsButtonRef}
+                        onClick={() => {
+                          focusFlipButtonRef.current = 'conditions';
+                          setShowWindForecast(false);
+                        }}
+                        aria-label="Show current conditions"
+                      >
+                        <ChevronLeft size={14} /> Current Conditions
+                      </button>
+                    </div>
+                  )}
+                </section>
               </div>
             </div>
           </div>

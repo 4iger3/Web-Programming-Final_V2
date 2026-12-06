@@ -3,17 +3,14 @@
  *
  * Unit tests for the YachtCard component covering:
  *  - Rendering of yacht name, port, price, specs
- *  - Live telemetry display (wave height, wind, temperature)
+ *  - Keeping yacht-specific weather out of the fleet overview
  *  - Favourite toggle: aria-pressed state, callback invocation, stopPropagation
  *  - Keyboard navigation: Enter / Space triggers onSelect
- *  - Metric vs nautical unit formatting
- *  - Suitability badge rendering for all tone variants
- *  - Graceful degradation when telemetry is null/undefined
  */
 import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { YachtCard } from './YachtCard';
-import type { UnitSystem, Yacht } from '../types/yacht';
+import type { Yacht } from '../types/yacht';
 
 // ─── Shared test fixture ────────────────────────────────────────────────────
 
@@ -80,12 +77,10 @@ const BASE_YACHT: Yacht = {
 
 function renderCard(overrides: Partial<Yacht> = {}, {
   isFavorite = false,
-  units = 'metric' as UnitSystem,
   onSelect = vi.fn(),
   onToggleFavorite = vi.fn(),
 }: {
   isFavorite?: boolean;
-  units?: UnitSystem;
   onSelect?: ReturnType<typeof vi.fn>;
   onToggleFavorite?: ReturnType<typeof vi.fn>;
 } = {}) {
@@ -94,7 +89,6 @@ function renderCard(overrides: Partial<Yacht> = {}, {
     ...render(
       <YachtCard
         yacht={yacht}
-        units={units}
         isFavorite={isFavorite}
         onSelect={onSelect}
         onToggleFavorite={onToggleFavorite}
@@ -137,82 +131,13 @@ describe('YachtCard – rendering', () => {
   });
 });
 
-// ─── Live telemetry ──────────────────────────────────────────────────────────
-
-describe('YachtCard – telemetry display', () => {
-  it('shows wave height from marine telemetry', () => {
+describe('YachtCard – weather visibility', () => {
+  it('does not show weather or marine telemetry in the fleet overview', () => {
     renderCard();
-    // waveHeightM = 0.75 → "0.75 m"
-    expect(screen.getByText('0.75 m')).toBeTruthy();
-  });
-
-  it('shows wind speed in km/h (metric units)', () => {
-    renderCard();
-    // windSpeedKmh = 20.0
-    expect(screen.getByText('20.0 km/h')).toBeTruthy();
-  });
-
-  it('converts wind speed to knots (nautical units)', () => {
-    renderCard({}, { units: 'nautical' });
-    // 20.0 km/h × 0.539957 ≈ 10.8 kn
-    expect(screen.getByText('10.8 kn')).toBeTruthy();
-  });
-
-  it('shows temperature in Celsius (metric)', () => {
-    renderCard();
-    expect(screen.getByText('12.5°C')).toBeTruthy();
-  });
-
-  it('converts temperature to Fahrenheit (nautical)', () => {
-    renderCard({}, { units: 'nautical' });
-    // 12.5°C → 12.5 * 9/5 + 32 = 54.5°F
-    expect(screen.getByText('54.5°F')).toBeTruthy();
-  });
-
-  it('renders "—" for null wave height', () => {
-    const noMarine = {
-      ...BASE_YACHT.conditions!,
-      marine: { ...BASE_YACHT.conditions!.marine!, waveHeightM: null },
-    };
-    renderCard({ conditions: noMarine });
-    expect(screen.getByText('—')).toBeTruthy();
-  });
-
-  it('renders "—" for undefined weather telemetry', () => {
-    const noWeather = { ...BASE_YACHT.conditions!, weather: null };
-    renderCard({ conditions: noWeather });
-    // Both wind and temperature fall back to '—'
-    const dashes = screen.getAllByText('—');
-    expect(dashes.length).toBeGreaterThanOrEqual(2);
-  });
-});
-
-// ─── Suitability badge ───────────────────────────────────────────────────────
-
-describe('YachtCard – suitability badge', () => {
-  it('renders suitability rating text', () => {
-    renderCard();
-    expect(screen.getByText('Moderate')).toBeTruthy();
-  });
-
-  it.each([
-    ['optimal', 'Ideal'],
-    ['moderate', 'Moderate'],
-    ['caution', 'Rough'],
-    ['advisory', 'Advisory'],
-  ] as const)('renders "%s" tone correctly', (tone, rating) => {
-    const conditions = {
-      ...BASE_YACHT.conditions!,
-      suitability: { score: 50, rating, tone, summary: 'Test summary' },
-    };
-    renderCard({ conditions });
-    expect(screen.getByText(rating)).toBeTruthy();
-    expect(document.querySelector(`.suitability-badge--${tone}`)).toBeTruthy();
-  });
-
-  it('omits suitability badge when conditions are undefined', () => {
-    renderCard({ conditions: undefined });
-    expect(document.querySelector('[class*="suitability-badge"]')).toBeNull();
+    expect(screen.queryByText('0.75 m')).toBeNull();
+    expect(screen.queryByText('20.0 km/h')).toBeNull();
+    expect(screen.queryByText('12.5°C')).toBeNull();
+    expect(screen.getByText('View yacht details')).toBeTruthy();
   });
 });
 

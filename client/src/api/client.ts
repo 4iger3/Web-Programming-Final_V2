@@ -8,12 +8,29 @@ import type {
 
 const API_BASE = '/api/v1';
 
+async function getCsrfToken(): Promise<string> {
+  const response = await fetch(`${API_BASE}/auth/csrf/`, {
+    credentials: 'same-origin',
+  });
+  if (!response.ok) {
+    throw new Error(`Unable to initialize request security (${response.status})`);
+  }
+  const payload = (await response.json()) as { csrfToken: string };
+  return payload.csrfToken;
+}
+
 async function requestJson<T>(path: string, init?: RequestInit): Promise<T> {
+  const method = init?.method?.toUpperCase() ?? 'GET';
+  const headers: Record<string, string> = {
+    'Content-Type': 'application/json',
+    ...(init?.headers as Record<string, string> | undefined),
+  };
+  if (!['GET', 'HEAD', 'OPTIONS', 'TRACE'].includes(method)) {
+    headers['X-CSRFToken'] = await getCsrfToken();
+  }
   const response = await fetch(`${API_BASE}${path}`, {
-    headers: {
-      'Content-Type': 'application/json',
-      ...(init?.headers ?? {}),
-    },
+    credentials: 'same-origin',
+    headers,
     ...init,
   });
 
@@ -31,12 +48,95 @@ async function requestJson<T>(path: string, init?: RequestInit): Promise<T> {
   return payload as T;
 }
 
+export interface AuthUser {
+  id: number;
+  username: string;
+  email: string;
+}
+
+export interface UserNotification {
+  id: number;
+  kind: 'three_day_reminder' | 'available';
+  title: string;
+  message: string;
+  scheduledFor: string;
+  read: boolean;
+}
+
+export function fetchCurrentUser(): Promise<{
+  authenticated: boolean;
+  user: AuthUser | null;
+}> {
+  return requestJson('/auth/me/');
+}
+
+export function registerAccount(input: {
+  username: string;
+  email: string;
+  password: string;
+}): Promise<{ user: AuthUser }> {
+  return requestJson('/auth/register/', {
+    method: 'POST',
+    body: JSON.stringify(input),
+  });
+}
+
+export function loginAccount(input: {
+  email: string;
+  password: string;
+}): Promise<{ user: AuthUser }> {
+  return requestJson('/auth/login/', {
+    method: 'POST',
+    body: JSON.stringify(input),
+  });
+}
+
+export function logoutAccount(): Promise<void> {
+  return requestJson('/auth/logout/', { method: 'POST' });
+}
+
+export function fetchNotifications(): Promise<{
+  results: UserNotification[];
+  unreadCount: number;
+}> {
+  return requestJson('/notifications/');
+}
+
+export function markNotificationRead(notificationId: number): Promise<{ read: boolean }> {
+  return requestJson(`/notifications/${notificationId}/read/`, { method: 'POST' });
+}
+
+export function fetchAvailabilitySubscriptions(): Promise<{
+  subscriptions: { yachtSlug: string; yachtName: string; releaseDate: string }[];
+}> {
+  return requestJson('/notifications/subscriptions/');
+}
+
+export function subscribeToAvailability(yachtSlug: string): Promise<{
+  yachtSlug: string;
+  yachtName: string;
+  releaseDate: string;
+  created: boolean;
+}> {
+  return requestJson('/notifications/subscriptions/', {
+    method: 'POST',
+    body: JSON.stringify({ yachtSlug }),
+  });
+}
+
+export function unsubscribeFromAvailability(yachtSlug: string): Promise<void> {
+  return requestJson(`/notifications/subscriptions/?yachtSlug=${encodeURIComponent(yachtSlug)}`, {
+    method: 'DELETE',
+  });
+}
+
 export interface FleetQueryParams {
   category?: string;
   minGuests?: number;
   maxPrice?: number;
   search?: string;
   sort?: string;
+  includeConditions?: boolean;
 }
 
 export function fetchFleet(params: FleetQueryParams = {}): Promise<FleetResponse> {
@@ -55,6 +155,9 @@ export function fetchFleet(params: FleetQueryParams = {}): Promise<FleetResponse
   }
   if (params.sort && params.sort !== 'default') {
     searchParams.set('sort', params.sort);
+  }
+  if (params.includeConditions === false) {
+    searchParams.set('includeConditions', 'false');
   }
 
   const qs = searchParams.toString();
@@ -77,17 +180,24 @@ export function fetchHealth(): Promise<HealthResponse> {
   return requestJson<HealthResponse>('/health/');
 }
 
-export function fetchFavorites(clientId: string): Promise<{ favorites: string[] }> {
-  return requestJson(`/favorites/?clientId=${encodeURIComponent(clientId)}`);
+export function initializeSession(): Promise<{
+  authenticated: boolean;
+  sessionType: 'anonymous' | 'account';
+}> {
+  return requestJson('/session/');
 }
 
-export function toggleFavorite(
-  clientId: string,
-  yachtSlug: string
-): Promise<{ isFavorite: boolean; favorites: string[] }> {
+export function fetchFavorites(): Promise<{ favorites: string[] }> {
+  return requestJson('/favorites/');
+}
+
+export function toggleFavorite(yachtSlug: string): Promise<{
+  isFavorite: boolean;
+  favorites: string[];
+}> {
   return requestJson('/favorites/toggle/', {
     method: 'POST',
-    body: JSON.stringify({ clientId, yachtSlug }),
+    body: JSON.stringify({ yachtSlug }),
   });
 }
 
@@ -100,6 +210,7 @@ export interface CreateBookingInput {
   yachtSlug: string;
   guestName: string;
   guestEmail: string;
+  guestPhone: string;
   guestsCount: number;
   startDate: string;
   endDate: string;

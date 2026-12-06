@@ -11,6 +11,10 @@ class BookingCreateSerializer(serializers.Serializer):
     yachtSlug = serializers.SlugField()
     guestName = serializers.CharField(min_length=2, max_length=120)
     guestEmail = serializers.EmailField()
+    guestPhone = serializers.RegexField(
+        regex=r"^\+[1-9]\d{7,14}$",
+        error_messages={"invalid": "Enter a valid phone number in international format."},
+    )
     guestsCount = serializers.IntegerField(min_value=1, max_value=30)
     startDate = serializers.DateField()
     endDate = serializers.DateField()

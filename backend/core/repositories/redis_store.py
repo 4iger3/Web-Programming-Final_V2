@@ -85,7 +85,7 @@ class RedisCharterStore:
     # ------------------------------------------------------------------
     @staticmethod
     def _telemetry_key(slug: str) -> str:
-        return f"meteo:telemetry:{slug}"
+        return f"meteo:telemetry:72h:{slug}"
 
     def get_cached_telemetry(self, slug: str) -> Optional[dict[str, Any]]:
         """Fetch cached Open-Meteo telemetry payload if still within TTL."""

@@ -1,0 +1,149 @@
+@use '../abstracts' as *;
+
+.account-dialog-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: $z-modal + 20;
+  display: grid;
+  place-items: center;
+  padding: $space-4;
+  background: rgba(6, 19, 37, 0.62);
+}
+
+.account-dialog {
+  position: relative;
+  width: min(100%, 440px);
+  padding: $space-8;
+  border: 1px solid $color-border-subtle;
+  border-radius: $radius-xl;
+  background: $color-surface-card;
+  box-shadow: $shadow-lg;
+
+  h2 {
+    margin: 0;
+    color: $color-navy-900;
+    font-family: $font-display;
+  }
+
+  > p {
+    margin: $space-2 0 $space-5;
+    color: $color-text-secondary;
+  }
+
+  form {
+    display: grid;
+    gap: $space-4;
+  }
+
+  label {
+    display: grid;
+    gap: 6px;
+    color: $color-text-secondary;
+    font-size: rem(13);
+    font-weight: 600;
+  }
+
+  input {
+    width: 100%;
+    padding: 10px 12px;
+    border: 1px solid $color-border-subtle;
+    border-radius: $radius-md;
+    background: $color-surface-bg;
+    color: $color-text-primary;
+
+    &:focus-visible {
+      @include focus-ring;
+    }
+  }
+
+  form .btn {
+    width: 100%;
+  }
+
+  &__close {
+    position: absolute;
+    top: $space-3;
+    right: $space-3;
+  }
+
+  &__error {
+    margin: 0;
+    color: $color-status-advisory;
+    font-size: rem(13);
+  }
+
+  &__switch {
+    display: block;
+    margin: $space-4 auto 0;
+    padding: 4px;
+    border: 0;
+    background: transparent;
+    color: $color-ocean-600;
+    font-weight: 600;
+  }
+}
+
+.availability-alert {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: $space-3;
+  margin: $space-5 0;
+  padding: $space-4;
+  border: 1px solid $color-border-subtle;
+  border-radius: $radius-lg;
+  background: $color-surface-bg;
+
+  strong {
+    color: $color-navy-900;
+  }
+
+  p {
+    margin: 4px 0 0;
+    color: $color-text-secondary;
+    font-size: rem(13);
+  }
+
+  &__feedback {
+    grid-column: 1 / -1;
+  }
+}
+
+.notification-item {
+  padding: $space-4;
+  border: 1px solid $color-border-subtle;
+  border-radius: $radius-md;
+  background: $color-surface-card;
+
+  & + & {
+    margin-top: $space-3;
+  }
+
+  &__top {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: $space-3;
+    color: $color-navy-900;
+  }
+
+  p {
+    margin: $space-2 0;
+    color: $color-text-secondary;
+  }
+
+  time {
+    color: $color-text-muted;
+    font-size: rem(12);
+  }
+}
+
+@include respond-below(sm) {
+  .account-dialog {
+    padding: $space-6 $space-4;
+  }
+
+  .availability-alert {
+    grid-template-columns: 1fr;
+  }
+}

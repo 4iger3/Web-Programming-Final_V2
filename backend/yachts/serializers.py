@@ -39,7 +39,6 @@ class YachtSerializer(serializers.Serializer):
 
 
 class FavoriteToggleRequestSerializer(serializers.Serializer):
-    """Payload to add or remove a yacht from a client's Redis shortlist."""
+    """Payload to add or remove a yacht from the current session's shortlist."""
 
     yachtSlug = serializers.SlugField()
-    clientId = serializers.CharField(max_length=64, default="default-guest")

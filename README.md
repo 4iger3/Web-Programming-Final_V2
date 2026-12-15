@@ -7,8 +7,8 @@ This repository contains a **full‑stack web application** built to showcase th
 - **Django 5.1** backend with **Django REST Framework** exposing a RESTful API.
 - **Redis** used as a NoSQL data store for yacht information, user favourites and booking state.
 - Integration with the **Open‑Meteo Marine API** to fetch real‑time weather and marine conditions for each yacht’s location.
-- **React** frontend (generated with Vite) styled using **SASS** and **PostCSS** (autoprefixer + cssnano) that displays five sample yachts with real images.
-- Interactive UI: clicking a yacht opens a modal with a description and live telemetry, favourite toggling persists via the backend, and a mock booking endpoint demonstrates CRUD operations.
+- **React** frontend (generated with Vite) styled using **SASS** and **PostCSS** (autoprefixer + cssnano) that displays eight sample yachts with real images.
+- Interactive UI: the fleet supports search, filtering, sorting and a shortlist; yacht details include live telemetry and booking controls. Wind and cruising speeds can be shown in m/s or knots, while air and sea temperatures remain in °C. Reservation cancellation requires confirmation, and loading or action failures provide status messages and retry options.
 - Django session authentication supports account registration, email/password sign-in, and sign-out. Registered users can subscribe to in-site and email yacht-availability alerts, including a reminder three days before the expected release.
 - **Swagger / Redoc** documentation of the API via **drf‑spectacular**.
 - Optional Dockerfiles for both backend and frontend enabling containerised deployment.
@@ -24,7 +24,7 @@ The application follows modern best practices covered in the Web Application Con
 | **Backend** | Python 3.12, Django 5.1, Django REST Framework, drf‑spectacular, redis‑py | Demonstrates Python expertise, REST API design, and NoSQL usage (Redis). |
 | **Data store** | Redis (running locally on port `16379`) | Provides fast key‑value storage; counts as a NoSQL advantage for the internship. |
 | **External API** | Open‑Meteo Marine API | Shows ability to integrate third‑party services and work with JSON data. |
-| **Frontend** | React (TypeScript) + Vite, SASS, PostCSS (autoprefixer, cssnano) | Modern JavaScript ecosystem, component‑based UI, and advanced stylesheet preprocessing. |
+| **Frontend** | React (TypeScript) + Vite, Motion for React, SASS with CSS Container Queries, PostCSS (autoprefixer, cssnano) | Component‑based UI with accessible motion, container-aware layouts, and advanced stylesheet preprocessing. |
 | **Testing** | Pytest + pytest‑django (backend), Vitest (frontend) | Unit‑ and integration‑testing skills. |
 | **Documentation** | Swagger UI & Redoc via drf‑spectacular, README, inline code comments | Clear API contract and project description. |
 | **Containerisation** | Docker (optional) | Shows DevOps awareness and ability to ship applications. |
@@ -60,6 +60,10 @@ npm --prefix client ci
 On Windows, create the Python environment with `py -3.12 -m venv backend\.venv` and use `backend\.venv\Scripts\python.exe` in place of `backend/.venv/bin/python`.
 
 The project uses SQLite for Django's internal migrations and Redis for yacht data, bookings, favourites, and telemetry cache. Open-Meteo is accessed over the internet and does not require an API key.
+
+### Public SEO and cookie configuration
+
+The frontend includes semantic heading and navigation structure, Open Graph/Twitter metadata, dynamic canonical metadata, JSON-LD travel agency data, `robots.txt`, `sitemap.xml`, image alt text and a breadcrumb. Set `PUBLIC_SITE_URL` to the final public HTTPS origin before deployment and replace `https://azurehelm.example/` in `client/public/robots.txt` and `client/public/sitemap.xml`. Cookie preferences are stored locally and can be reopened from the footer; essential-only consent is the default for new visitors.
 User accounts and scheduled notifications are stored in SQLite. Configure SMTP through the `EMAIL_*` settings in `.env` to deliver email; the default local backend prints outgoing messages to the backend console.
 For HTTPS deployments, set both `SESSION_COOKIE_SECURE=True` and `CSRF_COOKIE_SECURE=True`; the Docker Compose defaults are disabled for its local HTTP endpoint.
 
@@ -75,7 +79,7 @@ From the project root, run:
 npm run dev
 ```
 
-This command starts local Redis on port `16379` if it is not already running, applies Django migrations, seeds the five demo yachts into Redis, and starts the Django API and Vite frontend. Open the frontend URL printed by Vite (normally `http://localhost:5173/`; Vite selects another port if that one is busy). The backend runs at `http://localhost:8000/`.
+This command starts local Redis on port `16379` if it is not already running, applies Django migrations, seeds the eight demo yachts into Redis, and starts the Django API and Vite frontend. Open the frontend URL printed by Vite (normally `http://localhost:5173/`; Vite selects another port if that one is busy). The backend runs at `http://localhost:8000/`.
 
 Stop both development servers with `Ctrl+C`. The Redis process is managed separately and can be stopped with `npm run redis:stop`.
 

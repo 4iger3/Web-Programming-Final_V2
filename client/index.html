@@ -5,9 +5,53 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta
       name="description"
-      content="Azure Helm — Luxury Yacht Charter & Live Marine Telemetry powered by Open-Meteo Marine and Weather APIs."
+      content="Azure Helm — Luxury yacht charter with live marine weather, sea conditions and Mediterranean yacht availability."
     />
+    <meta name="robots" content="index, follow" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Azure Helm" />
+    <meta property="og:title" content="Azure Helm | Yacht Charter & Live Marine Conditions" />
+    <meta property="og:description" content="Explore luxury yacht charters and live Mediterranean marine conditions." />
+    <meta property="og:url" content="/" />
+    <meta property="og:image" content="/images/yachts/azimut-98-enigma.jpg" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="Azure Helm | Yacht Charter & Live Marine Conditions" />
+    <meta name="twitter:description" content="Explore luxury yacht charters and live Mediterranean marine conditions." />
+    <meta name="twitter:image" content="/images/yachts/azimut-98-enigma.jpg" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <title>Azure Helm | Yacht Charter &amp; Live Marine Conditions</title>
+    <script>
+      (() => {
+        const canonical = document.createElement('link');
+        canonical.rel = 'canonical';
+        canonical.href = `${window.location.origin}${window.location.pathname}`;
+        document.head.appendChild(canonical);
+        for (const property of ['og:url']) {
+          const element = document.querySelector(`meta[property="${property}"]`);
+          if (element) element.setAttribute('content', `${window.location.origin}${window.location.pathname}`);
+        }
+        const imageUrl = `${window.location.origin}/images/yachts/azimut-98-enigma.jpg`;
+        const ogImage = document.querySelector('meta[property="og:image"]');
+        const twitterImage = document.querySelector('meta[name="twitter:image"]');
+        if (ogImage) ogImage.setAttribute('content', imageUrl);
+        if (twitterImage) twitterImage.setAttribute('content', imageUrl);
+        const structuredData = document.querySelector('script[type="application/ld+json"]');
+        if (structuredData) {
+          const data = JSON.parse(structuredData.textContent || '{}');
+          data.url = `${window.location.origin}/`;
+          structuredData.textContent = JSON.stringify(data);
+        }
+      })();
+    </script>
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "TravelAgency",
+        "name": "Azure Helm",
+        "description": "Private Mediterranean yacht charters with live marine and weather conditions.",
+        "url": "/"
+      }
+    </script>
   </head>
   <body>
     <div id="root"></div>

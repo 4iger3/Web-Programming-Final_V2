@@ -193,9 +193,14 @@ def test_rest_yachts_list_and_detail(fake_store: RedisCharterStore) -> None:
         resp = client.get("/api/v1/yachts/?category=Catamaran")
         assert resp.status_code == 200
         body = json.loads(resp.content)
-        assert body["count"] == 1
-        assert body["results"][0]["slug"] == "lagoon-620-aegean"
-        assert body["results"][0]["conditions"]["marine"]["waveHeightM"] == 0.45
+        assert body["count"] == 3
+        assert {item["slug"] for item in body["results"]} == {
+            "lagoon-620-aegean",
+            "bali-48-open-space",
+            "fountaine-pajot-allegra-67",
+        }
+        lagoon = next(item for item in body["results"] if item["slug"] == "lagoon-620-aegean")
+        assert lagoon["conditions"]["marine"]["waveHeightM"] == 0.45
 
         detail_resp = client.get("/api/v1/yachts/lagoon-620-aegean/")
         assert detail_resp.status_code == 200

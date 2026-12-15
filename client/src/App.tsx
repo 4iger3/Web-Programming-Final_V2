@@ -2,13 +2,14 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   Anchor,
   Bell,
-  BookOpen,
   CalendarCheck2,
   Heart,
   LogIn,
   LogOut,
+  Menu,
   RefreshCw,
   UserPlus,
+  X,
 } from 'lucide-react';
 import {
   cancelBooking,
@@ -34,7 +35,8 @@ import { NotificationsDrawer } from './components/NotificationsDrawer';
 import { YachtCard } from './components/YachtCard';
 import { YachtDetailModal } from './components/YachtDetailModal';
 import { YachtLocationsMap } from './components/YachtLocationsMap';
-import type { Booking, HealthResponse, UnitSystem, Yacht } from './types/yacht';
+import { CookieConsent } from './components/CookieConsent';
+import type { Booking, UnitSystem, Yacht } from './types/yacht';
 
 export const App: React.FC = () => {
   const [yachts, setYachts] = useState<Yacht[]>([]);
@@ -47,12 +49,12 @@ export const App: React.FC = () => {
   const [maxPrice, setMaxPrice] = useState<number>(0);
   const [sortOrder, setSortOrder] = useState<string>('default');
   const [shortlistOnly, setShortlistOnly] = useState<boolean>(false);
-  const units: UnitSystem = 'metric';
+  const [units, setUnits] = useState<UnitSystem>('metric');
 
   const [favorites, setFavorites] = useState<string[]>([]);
   const [bookings, setBookings] = useState<Booking[]>([]);
-  const [bookingsLoaded, setBookingsLoaded] = useState<boolean>(false);
-  const [health, setHealth] = useState<HealthResponse | null>(null);
+  const [bookingsStatus, setBookingsStatus] = useState<'loading' | 'ready' | 'error'>('loading');
+  const [healthStatus, setHealthStatus] = useState<'loading' | 'healthy' | 'degraded' | 'error'>('loading');
   const [sessionStatus, setSessionStatus] = useState<'loading' | 'active' | 'error'>('loading');
   const [account, setAccount] = useState<AuthUser | null>(null);
   const [showAccountDialog, setShowAccountDialog] = useState(false);
@@ -63,6 +65,16 @@ export const App: React.FC = () => {
   const [availabilitySubscriptions, setAvailabilitySubscriptions] = useState<string[]>([]);
   const [selectedYacht, setSelectedYacht] = useState<Yacht | null>(null);
   const [drawerOpen, setDrawerOpen] = useState<boolean>(false);
+  const [cookiePreferencesOpen, setCookiePreferencesOpen] = useState(false);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [favoriteBusy, setFavoriteBusy] = useState<Set<string>>(new Set());
+  const [readingNotifications, setReadingNotifications] = useState<Set<number>>(new Set());
+  const [notificationsBusy, setNotificationsBusy] = useState(false);
+  const [logoutBusy, setLogoutBusy] = useState(false);
+  const [actionFeedback, setActionFeedback] = useState<{
+    type: 'success' | 'error';
+    message: string;
+  } | null>(null);
 
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
@@ -102,7 +114,13 @@ export const App: React.FC = () => {
         setFleetTotal(data.totalFleet);
       })
       .catch(() => setMapYachts([]));
-    fetchHealth().then(setHealth).catch(() => setHealth(null));
+    fetchHealth()
+      .then((result) => {
+        setHealthStatus(result.status);
+      })
+      .catch(() => {
+        setHealthStatus('error');
+      });
     initializeSession()
       .then(() => fetchCurrentUser())
       .then(async (result) => {
@@ -127,9 +145,9 @@ export const App: React.FC = () => {
     fetchBookings()
       .then((res) => {
         setBookings(res.results);
-        setBookingsLoaded(true);
+        setBookingsStatus('ready');
       })
-      .catch(() => setBookingsLoaded(false));
+      .catch(() => setBookingsStatus('error'));
   }, []);
 
   const visibleYachts = useMemo(() => {
@@ -138,7 +156,7 @@ export const App: React.FC = () => {
   }, [yachts, shortlistOnly, favorites]);
 
   const availableYachts = useMemo(() => {
-    if (!bookingsLoaded) return null;
+    if (bookingsStatus !== 'ready') return null;
     const now = new Date();
     const today = [
       now.getFullYear(),
@@ -156,14 +174,29 @@ export const App: React.FC = () => {
         .map((booking) => booking.yachtSlug)
     );
     return Math.max(0, fleetTotal - bookedSlugs.size);
-  }, [bookings, bookingsLoaded, fleetTotal]);
+  }, [bookings, bookingsStatus, fleetTotal]);
 
-  const handleToggleFavorite = async (slug: string) => {
+  const handleToggleFavorite = async (slug: string): Promise<boolean> => {
+    if (favoriteBusy.has(slug)) return false;
+    setFavoriteBusy((current) => new Set(current).add(slug));
+    setActionFeedback(null);
     try {
       const res = await toggleFavorite(slug);
       setFavorites(res.favorites);
-    } catch {
-      setSessionStatus('error');
+      setActionFeedback({ type: 'success', message: 'Shortlist updated.' });
+      return true;
+    } catch (reason) {
+      setActionFeedback({
+        type: 'error',
+        message: reason instanceof Error ? reason.message : 'Could not update the shortlist. Please try again.',
+      });
+      return false;
+    } finally {
+      setFavoriteBusy((current) => {
+        const next = new Set(current);
+        next.delete(slug);
+        return next;
+      });
     }
   };
 
@@ -183,11 +216,17 @@ export const App: React.FC = () => {
       setNotifications(notificationResponse.results);
       setUnreadNotifications(notificationResponse.unreadCount);
     } catch (reason) {
-      setSessionStatus('error');
+      setActionFeedback({
+        type: 'error',
+        message: reason instanceof Error ? reason.message : 'Signed in, but account data could not be loaded.',
+      });
     }
   };
 
   const handleLogout = async () => {
+    if (logoutBusy) return;
+    setLogoutBusy(true);
+    setActionFeedback(null);
     try {
       await logoutAccount();
       await initializeSession();
@@ -197,8 +236,14 @@ export const App: React.FC = () => {
       setUnreadNotifications(0);
       setFavorites([]);
       setSessionStatus('active');
-    } catch {
-      setSessionStatus('error');
+      setActionFeedback({ type: 'success', message: 'You have signed out.' });
+    } catch (reason) {
+      setActionFeedback({
+        type: 'error',
+        message: reason instanceof Error ? reason.message : 'Could not sign out. Please try again.',
+      });
+    } finally {
+      setLogoutBusy(false);
     }
   };
 
@@ -215,17 +260,27 @@ export const App: React.FC = () => {
   };
 
   const handleShowNotifications = async () => {
+    if (notificationsBusy) return;
+    setNotificationsBusy(true);
+    setActionFeedback(null);
     try {
       const response = await fetchNotifications();
       setNotifications(response.results);
       setUnreadNotifications(response.unreadCount);
       setShowNotifications(true);
-    } catch {
-      setSessionStatus('error');
+    } catch (reason) {
+      setActionFeedback({
+        type: 'error',
+        message: reason instanceof Error ? reason.message : 'Could not load notifications. Please try again.',
+      });
+    } finally {
+      setNotificationsBusy(false);
     }
   };
 
   const handleMarkNotificationRead = async (notificationId: number) => {
+    if (readingNotifications.has(notificationId)) return;
+    setReadingNotifications((current) => new Set(current).add(notificationId));
     try {
       await markNotificationRead(notificationId);
       setNotifications((current) =>
@@ -234,18 +289,86 @@ export const App: React.FC = () => {
         )
       );
       setUnreadNotifications((count) => Math.max(0, count - 1));
-    } catch {
-      setSessionStatus('error');
+      setActionFeedback({ type: 'success', message: 'Notification marked as read.' });
+    } catch (reason) {
+      setActionFeedback({
+        type: 'error',
+        message: reason instanceof Error ? reason.message : 'Could not update the notification. Please try again.',
+      });
+    } finally {
+      setReadingNotifications((current) => {
+        const next = new Set(current);
+        next.delete(notificationId);
+        return next;
+      });
     }
   };
 
   const handleCancelBooking = async (bookingId: string) => {
     await cancelBooking(bookingId);
     setBookings((prev) => prev.filter((b) => b.id !== bookingId));
+    setActionFeedback({ type: 'success', message: 'Reservation cancelled.' });
+  };
+
+  const handleRetryBookings = async () => {
+    setBookingsStatus('loading');
+    try {
+      const response = await fetchBookings();
+      setBookings(response.results);
+      setBookingsStatus('ready');
+    } catch {
+      setBookingsStatus('error');
+    }
+  };
+
+  const handleRetrySession = async () => {
+    setSessionStatus('loading');
+    setActionFeedback(null);
+    try {
+      await initializeSession();
+      const current = await fetchCurrentUser();
+      const favoriteResponse = await fetchFavorites();
+      setFavorites(favoriteResponse.favorites);
+      if (current.authenticated && current.user) {
+        const [subscriptionResponse, notificationResponse] = await Promise.all([
+          fetchAvailabilitySubscriptions(),
+          fetchNotifications(),
+        ]);
+        setAccount(current.user);
+        setAvailabilitySubscriptions(
+          subscriptionResponse.subscriptions.map((item) => item.yachtSlug)
+        );
+        setNotifications(notificationResponse.results);
+        setUnreadNotifications(notificationResponse.unreadCount);
+      } else {
+        setAccount(null);
+        setAvailabilitySubscriptions([]);
+        setNotifications([]);
+        setUnreadNotifications(0);
+      }
+      setSessionStatus('active');
+      setActionFeedback({ type: 'success', message: 'Browser session restored.' });
+    } catch (reason) {
+      setSessionStatus('error');
+      setActionFeedback({
+        type: 'error',
+        message: reason instanceof Error ? reason.message : 'Could not restore the browser session.',
+      });
+    }
+  };
+
+  const handleRetryHealth = async () => {
+    setHealthStatus('loading');
+    try {
+      const result = await fetchHealth();
+      setHealthStatus(result.status);
+    } catch {
+      setHealthStatus('error');
+    }
   };
 
   return (
-    <div className="app-shell">
+    <div className="app-shell" id="top">
       <header className="site-header">
         <div className="site-header__inner">
           <div className="site-header__brand">
@@ -259,19 +382,51 @@ export const App: React.FC = () => {
               </div>
             </div>
           </div>
-
-          <div className="site-header__actions">
-            <div className="health-chip" title="Django REST + Redis NoSQL Status">
-              <span
+          <button
+            type="button"
+            className="site-header__menu-button"
+            aria-label={mobileMenuOpen ? 'Close navigation menu' : 'Open navigation menu'}
+            aria-expanded={mobileMenuOpen}
+            aria-controls="site-header-actions"
+            onClick={() => setMobileMenuOpen((open) => !open)}
+          >
+            {mobileMenuOpen ? <X size={20} /> : <Menu size={20} />}
+          </button>
+          <nav
+            id="site-header-actions"
+            className={`site-header__actions ${mobileMenuOpen ? 'site-header__actions--open' : ''}`}
+            aria-label="Account and booking actions"
+            onClick={(event) => {
+              if (event.target instanceof Element && event.target.closest('button')) {
+                setMobileMenuOpen(false);
+              }
+            }}
+          >            <div className="health-chip" role="status" aria-live="polite">              <span
                 className={`health-chip__dot ${
-                  health?.status === 'healthy' ? '' : 'health-chip__dot--degraded'
+                  healthStatus === 'healthy' ? '' : 'health-chip__dot--degraded'
                 }`}
               />
               <span>
-                {health?.status === 'healthy' ? 'Fleet service online' : 'Checking service'}
+                {healthStatus === 'loading'
+                  ? 'Checking fleet service'
+                  : healthStatus === 'healthy'
+                    ? 'Fleet service online'
+                    : healthStatus === 'degraded'
+                      ? 'Fleet service degraded'
+                      : 'Fleet service unavailable'}
               </span>
             </div>
-            <div className="health-chip" aria-live="polite">
+            {sessionStatus === 'error' && (
+              <button type="button" className="btn btn--ghost" onClick={handleRetrySession}>
+                Retry session
+              </button>
+            )}
+            {healthStatus === 'error' && (
+              <button type="button" className="btn btn--ghost" onClick={handleRetryHealth}>
+                Retry service check
+              </button>
+            )}
+            <div className="health-chip" role="status" aria-live="polite">
               <span
                 className={`health-chip__dot ${
                   sessionStatus === 'active' ? '' : 'health-chip__dot--degraded'
@@ -284,19 +439,19 @@ export const App: React.FC = () => {
                     ? 'Guest session active'
                   : sessionStatus === 'loading'
                     ? 'Starting guest session'
-                    : 'Guest session unavailable'}
+                    : 'Guest session unavailable — retry by reloading the page'}
               </span>
             </div>
 
             {account ? (
               <>
-                <button type="button" className="btn btn--ghost" onClick={handleShowNotifications}>
+                <button type="button" className="btn btn--ghost" disabled={notificationsBusy} onClick={handleShowNotifications}>
                   <Bell size={15} />
-                  Notifications ({unreadNotifications})
+                  {notificationsBusy ? 'Loading notifications…' : `Notifications (${unreadNotifications})`}
                 </button>
-                <button type="button" className="btn btn--ghost" onClick={handleLogout}>
+                <button type="button" className="btn btn--ghost" disabled={logoutBusy} onClick={handleLogout}>
                   <LogOut size={15} />
-                  Sign out
+                  {logoutBusy ? 'Signing out…' : 'Sign out'}
                 </button>
               </>
             ) : (
@@ -334,22 +489,19 @@ export const App: React.FC = () => {
               <CalendarCheck2 size={15} />
               Bookings ({bookings.length})
             </button>
-
-            <a
-              className="btn btn--ghost"
-              href="http://127.0.0.1:8000/api/docs/"
-              target="_blank"
-              rel="noreferrer"
-            >
-              <BookOpen size={15} />
-              API Docs
-            </a>
-          </div>
+          </nav>
         </div>
       </header>
 
       <section className="hero">
         <div className="hero__inner hero__inner--summary">
+          <div className="hero__summary-copy">
+            <p className="eyebrow">Mediterranean charter fleet</p>
+            <h1 className="hero__heading">Luxury yacht charter with live marine conditions</h1>
+            <p className="hero__lead">
+              Search and compare private yachts, local weather and sea conditions across the Mediterranean.
+            </p>
+          </div>
           <div className="hero__metrics">
             <div className="hero__metric-card">
               <span>Total yachts</span>
@@ -364,6 +516,12 @@ export const App: React.FC = () => {
       </section>
 
       <main className="app-main">
+        <nav className="breadcrumb" aria-label="Breadcrumb">
+          <ol>
+            <li><a href="#top">Home</a></li>
+            <li aria-current="page">Yacht fleet</li>
+          </ol>
+        </nav>
         <section className="filters-bar" aria-label="Fleet filters and sorting">
           <div className="filters-bar__top">
             <div className="filters-bar__field">
@@ -448,15 +606,50 @@ export const App: React.FC = () => {
               <button
                 type="button"
                 className="btn btn--outline"
-                onClick={loadFleet}
+                onClick={() => {
+                  void loadFleet();
+                  void handleRetryHealth();
+                }}
                 disabled={loading}
               >
                 <RefreshCw size={14} />
                 Sync Fleet
               </button>
+              <div className="unit-toggle" role="group" aria-label="Wind speed units">
+                <span>Wind speed:</span>
+                <button
+                  type="button"
+                  className={`chip-btn ${units === 'metric' ? 'chip-btn--active' : ''}`}
+                  aria-pressed={units === 'metric'}
+                  aria-label="Use meters per second for wind speed"
+                  onClick={() => setUnits('metric')}
+                >
+                  m/s
+                </button>
+                <button
+                  type="button"
+                  className={`chip-btn ${units === 'nautical' ? 'chip-btn--active' : ''}`}
+                  aria-pressed={units === 'nautical'}
+                  aria-label="Use knots for wind speed"
+                  onClick={() => setUnits('nautical')}
+                >
+                  kn
+                </button>
+                <span className="unit-toggle__note">Temperature: °C</span>
+              </div>
             </div>
           </div>
         </section>
+
+        {actionFeedback && (
+          <div
+            className={`action-feedback action-feedback--${actionFeedback.type}`}
+            role={actionFeedback.type === 'error' ? 'alert' : 'status'}
+            aria-live={actionFeedback.type === 'error' ? 'assertive' : 'polite'}
+          >
+            {actionFeedback.message}
+          </div>
+        )}
 
         <div className="results-meta">
           <span>
@@ -501,9 +694,11 @@ export const App: React.FC = () => {
               <YachtCard
                 key={yacht.slug}
                 yacht={yacht}
+                units={units}
                 isFavorite={favorites.includes(yacht.slug)}
                 onSelect={setSelectedYacht}
                 onToggleFavorite={handleToggleFavorite}
+                isFavoriteBusy={favoriteBusy.has(yacht.slug)}
               />
             ))}
           </section>
@@ -535,6 +730,13 @@ export const App: React.FC = () => {
           <span>
             Azure Helm &bull; Private Mediterranean yacht charters
           </span>
+          <button
+            type="button"
+            className="site-footer__preferences"
+            onClick={() => setCookiePreferencesOpen(true)}
+          >
+            Cookie preferences
+          </button>
           <span>
             Marine &amp; Weather Data:{' '}
             <a href="https://open-meteo.com/en/docs/marine-weather-api" target="_blank" rel="noreferrer">
@@ -547,6 +749,11 @@ export const App: React.FC = () => {
           </span>
         </div>
       </footer>
+
+      <CookieConsent
+        open={cookiePreferencesOpen}
+        onOpenChange={setCookiePreferencesOpen}
+      />
 
       {selectedYacht && (
         <YachtDetailModal
@@ -562,15 +769,20 @@ export const App: React.FC = () => {
             setAccountDialogMode('login');
             setShowAccountDialog(true);
           }}
-          onBookingCreated={(booking) => setBookings((prev) => [booking, ...prev])}
+          onBookingCreated={(booking) => {
+            setBookings((prev) => [booking, ...prev]);
+            setBookingsStatus('ready');
+          }}
         />
       )}
 
       <BookingsDrawer
         open={drawerOpen}
         bookings={bookings}
+        loadStatus={bookingsStatus}
         onClose={() => setDrawerOpen(false)}
         onCancelBooking={handleCancelBooking}
+        onRetry={handleRetryBookings}
       />
       {showAccountDialog && (
         <AccountDialog
@@ -584,6 +796,8 @@ export const App: React.FC = () => {
           notifications={notifications}
           onClose={() => setShowNotifications(false)}
           onMarkRead={handleMarkNotificationRead}
+          actionError={actionFeedback?.type === 'error' ? actionFeedback.message : null}
+          readingIds={readingNotifications}
         />
       )}
     </div>

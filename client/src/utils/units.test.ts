@@ -8,20 +8,20 @@ import { formatCurrencyEur, formatTemp, formatWind } from './units';
 
 describe('formatTemp', () => {
   it('formats Celsius in metric mode', () => {
-    expect(formatTemp(20, 'metric')).toBe('20.0°C');
+    expect(formatTemp(20)).toBe('20.0°C');
   });
 
-  it('converts to Fahrenheit in nautical mode', () => {
-    expect(formatTemp(0, 'nautical')).toBe('32.0°F');
-    expect(formatTemp(100, 'nautical')).toBe('212.0°F');
+  it('keeps temperatures in Celsius regardless of the selected speed units', () => {
+    expect(formatTemp(0)).toBe('0.0°C');
+    expect(formatTemp(100)).toBe('100.0°C');
   });
 
   it('returns "—" for null', () => {
-    expect(formatTemp(null, 'metric')).toBe('—');
+    expect(formatTemp(null)).toBe('—');
   });
 
   it('returns "—" for undefined', () => {
-    expect(formatTemp(undefined, 'metric')).toBe('—');
+    expect(formatTemp(undefined)).toBe('—');
   });
 });
 

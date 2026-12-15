@@ -92,7 +92,7 @@ describe('Azure Helm Yacht Charter UI', () => {
   beforeEach(() => {
     vi.stubGlobal(
       'fetch',
-      vi.fn((input: RequestInfo | URL) => {
+      vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
         const url = String(input);
         if (url.includes('/api/v1/health/')) {
           return Promise.resolve(
@@ -130,6 +130,37 @@ describe('Azure Helm Yacht Charter UI', () => {
         if (url.includes('/api/v1/favorites/')) {
           return Promise.resolve(new Response(JSON.stringify({ favorites: [] })));
         }
+        if (url.includes('/api/v1/bookings/') && init?.method === 'POST') {
+          return Promise.resolve(
+            new Response(
+              JSON.stringify({
+                id: 'AH-A2441341',
+                yachtSlug: 'azimut-98-enigma',
+                yachtName: 'Azimut 98 Leonardo',
+                homePort: 'Port Hercule, Monaco',
+                guestName: 'Elena Rostova',
+                guestEmail: 'guest@example.com',
+                guestPhone: '+37129123456',
+                guestsCount: 3,
+                startDate: '2026-12-12',
+                endDate: '2026-12-15',
+                days: 3,
+                skipperRequired: true,
+                chefRequired: false,
+                notes: '',
+                pricing: {
+                  dailyRateEur: 9800,
+                  baseCharterEur: 29400,
+                  skipperFeeEur: 1050,
+                  chefFeeEur: 0,
+                  totalEur: 30450,
+                },
+                status: 'confirmed',
+                createdAt: '2026-12-10T09:00:00Z',
+              })
+            )
+          );
+        }
         if (url.includes('/api/v1/bookings/')) {
           return Promise.resolve(new Response(JSON.stringify({ results: [] })));
         }
@@ -165,6 +196,23 @@ describe('Azure Helm Yacht Charter UI', () => {
     });
   });
 
+  it('expands the yacht photo on click and shrinks it when clicked again', async () => {
+    render(<App />);
+    fireEvent.click(await screen.findByText('Azimut 98 Leonardo'));
+
+    const yachtPhoto = await screen.findByRole('img', { name: 'Azimut 98 Leonardo' });
+    fireEvent.click(yachtPhoto);
+
+    const expandedPhoto = screen.getByRole('button', { name: 'Shrink photo: Azimut 98 Leonardo' });
+    expect(expandedPhoto.getAttribute('aria-expanded')).toBe('true');
+    expect(expandedPhoto.closest('.gallery')?.classList.contains('gallery--expanded')).toBe(true);
+
+    fireEvent.click(yachtPhoto);
+
+    expect(screen.getByRole('button', { name: 'Expand photo: Azimut 98 Leonardo' }).getAttribute('aria-expanded')).toBe('false');
+    expect(screen.getByText('Live Open-Meteo Telemetry')).toBeTruthy();
+  });
+
   it('opens the registration form from the header', async () => {
     render(<App />);
     fireEvent.click(await screen.findByRole('button', { name: /register/i }));
@@ -172,6 +220,30 @@ describe('Azure Helm Yacht Charter UI', () => {
     expect(await screen.findByRole('heading', { name: 'Create your account' })).toBeTruthy();
     expect(screen.getByLabelText('Username')).toBeTruthy();
     expect(screen.getByLabelText('Email')).toBeTruthy();
+    expect(screen.getByLabelText('Username')).toBe(document.activeElement);
+  });
+
+  it('switches wind speed units while keeping air and sea temperature in Celsius', async () => {
+    render(<App />);
+    const metricButton = await screen.findByRole('button', {
+      name: 'Use meters per second for wind speed',
+    });
+    expect(metricButton.getAttribute('aria-pressed')).toBe('true');
+    fireEvent.click(screen.getByRole('button', { name: 'Use knots for wind speed' }));
+    expect(screen.getByRole('button', { name: 'Use knots for wind speed' }).getAttribute('aria-pressed')).toBe('true');
+    fireEvent.click(screen.getByText('Azimut 98 Leonardo'));
+
+    expect(await screen.findByText('Live Open-Meteo Telemetry')).toBeTruthy();
+    expect(screen.getByText('35.0 kn')).toBeTruthy();
+    expect(screen.getByText('18.4°C')).toBeTruthy();
+    expect(screen.getByText('16.2°C')).toBeTruthy();
+  });
+
+  it('does not show API documentation in the main menu', async () => {
+    render(<App />);
+
+    await screen.findByText('Azimut 98 Leonardo');
+    expect(screen.queryByRole('link', { name: /api docs/i })).toBeNull();
   });
 
   it('flips the weather card to a wind-only forecast', async () => {
@@ -222,5 +294,43 @@ describe('Azure Helm Yacht Charter UI', () => {
     expect(await screen.findByText('Instant Charter Reservation')).toBeTruthy();
     expect(screen.getByText('Live Open-Meteo Telemetry')).toBeTruthy();
     expect(screen.getByText('Vessel Overview & Specifications')).toBeTruthy();
+  });
+
+  it('shows the nautical confirmation card after a reservation succeeds', async () => {
+    render(<App />);
+    fireEvent.click(await screen.findByText('Azimut 98 Leonardo'));
+    fireEvent.click(screen.getByRole('button', { name: 'Reserve Yacht Dates' }));
+
+    fireEvent.change(await screen.findByLabelText('Email'), {
+      target: { value: 'guest@example.com' },
+    });
+    fireEvent.change(screen.getByLabelText('Password'), {
+      target: { value: 'StrongPass123!' },
+    });
+    fireEvent.click(
+      within(screen.getByRole('dialog', { name: 'Welcome back' })).getByRole('button', {
+        name: 'Sign in',
+      })
+    );
+
+    await screen.findByText('Instant Charter Reservation');
+    fireEvent.change(screen.getByLabelText('Lead Guest Name'), {
+      target: { value: 'Elena Rostova' },
+    });
+    fireEvent.change(screen.getByLabelText('Email'), {
+      target: { value: 'guest@example.com' },
+    });
+    fireEvent.change(screen.getByLabelText('Phone number'), {
+      target: { value: '+371 29123456' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm Reservation' }));
+
+    expect(
+      await screen.findByText(
+        'Azimut 98 Leonardo has been reserved in your name. Our manager will contact you shortly.'
+      )
+    ).toBeTruthy();
+    expect(screen.getByRole('alertdialog', { name: 'Reservation confirmed' })).toBeTruthy();
+    expect(screen.queryByText(/confirmed and persisted in Redis NoSQL/i)).toBeNull();
   });
 });

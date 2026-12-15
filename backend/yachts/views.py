@@ -31,7 +31,7 @@ def _get_anonymous_client_id(request: Request) -> str:
 
 
 def _ensure_fleet_seeded() -> list[dict[str, Any]]:
-    """Return all yachts from Redis, auto-seeding the 5 concept yachts if empty."""
+    """Return all yachts from Redis, auto-seeding the charter fleet if empty."""
     store = get_store()
     yachts = store.list_yachts()
     if not yachts:

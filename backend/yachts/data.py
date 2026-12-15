@@ -1,4 +1,4 @@
-"""Canonical seed dataset of 5 real yachts with authentic specs and coastal coordinates."""
+"""Canonical seed dataset of charter yachts with specs and coastal coordinates."""
 from typing import Any
 
 SEED_YACHTS: list[dict[str, Any]] = [
@@ -195,6 +195,120 @@ SEED_YACHTS: list[dict[str, Any]] = [
             "Electro-hydraulic passerelle & garage",
             "Twin stabilizers underway & at anchor",
             "Bespoke Riviera chef galley",
+        ],
+    },
+    {
+        "slug": "bali-48-open-space",
+        "name": "Bali 4.8",
+        "builder": "Catana Group",
+        "model": "Bali 4.8",
+        "category": "Catamaran",
+        "year": 2023,
+        "lengthMeters": 14.28,
+        "lengthFeet": 47,
+        "beamMeters": 7.7,
+        "draftMeters": 1.25,
+        "cabins": 5,
+        "guests": 10,
+        "crew": 2,
+        "cruisingSpeedKnots": 9,
+        "maxSpeedKnots": 12,
+        "dailyRateEur": 3900,
+        "homePort": "Palma de Mallorca, Spain",
+        "region": "Balearic Islands",
+        "coordinates": {
+            "latitude": 39.5510,
+            "longitude": 2.6350,
+        },
+        "imageUrl": "/images/yachts/lagoon-620-aegean.jpg",
+        "imageAttribution": "Azure Helm fleet catalogue",
+        "tagline": "Open-plan Bali living designed for relaxed Balearic island cruising.",
+        "description": (
+            "The Bali 4.8 combines a rigid foredeck terrace with an innovative open-salon concept, "
+            "creating one continuous indoor-outdoor social space. Based in Palma, she is well suited "
+            "to family charters exploring Mallorca, Menorca, and Ibiza at an easy cruising pace."
+        ),
+        "highlights": [
+            "Large rigid foredeck lounge",
+            "Open-plan main salon & galley",
+            "Five double-guest cabins",
+            "Shallow-draft anchoring access",
+        ],
+    },
+    {
+        "slug": "fountaine-pajot-allegra-67",
+        "name": "Fountaine Pajot Alegria 67",
+        "builder": "Fountaine Pajot",
+        "model": "Alegria 67",
+        "category": "Catamaran",
+        "year": 2024,
+        "lengthMeters": 20.49,
+        "lengthFeet": 67,
+        "beamMeters": 10.0,
+        "draftMeters": 1.65,
+        "cabins": 6,
+        "guests": 12,
+        "crew": 4,
+        "cruisingSpeedKnots": 11,
+        "maxSpeedKnots": 16,
+        "dailyRateEur": 7200,
+        "homePort": "Marina de Albufeira, Portugal",
+        "region": "Algarve",
+        "coordinates": {
+            "latitude": 37.0870,
+            "longitude": -8.2450,
+        },
+        "imageUrl": "/images/yachts/lagoon-620-aegean.jpg",
+        "imageAttribution": "Azure Helm fleet catalogue",
+        "tagline": "A spacious luxury catamaran for Algarve sun and sheltered Atlantic coves.",
+        "description": (
+            "At 20 meters, the Alegria 67 offers exceptional outdoor and private cabin volume across "
+            "three decks. Four professional crew support relaxed coastal itineraries from Albufeira "
+            "to Lagos, Portimao, and the sheltered beaches of the Ria Formosa."
+        ),
+        "highlights": [
+            "Three-level flybridge living",
+            "Six en-suite guest cabins",
+            "Forward cockpit dining terrace",
+            "Hydraulic tender platform",
+        ],
+    },
+    {
+        "slug": "hanse-510-blue-horizon",
+        "name": "Hanse 510",
+        "builder": "Hanse Yachts",
+        "model": "510",
+        "category": "Sailing Yacht",
+        "year": 2022,
+        "lengthMeters": 15.3,
+        "lengthFeet": 50,
+        "beamMeters": 4.79,
+        "draftMeters": 2.25,
+        "cabins": 5,
+        "guests": 10,
+        "crew": 2,
+        "cruisingSpeedKnots": 8,
+        "maxSpeedKnots": 11,
+        "dailyRateEur": 2100,
+        "homePort": "Marina Kaštela, Croatia",
+        "region": "Central Adriatic",
+        "coordinates": {
+            "latitude": 43.5220,
+            "longitude": 16.3860,
+        },
+        "imageUrl": "/images/yachts/beneteau-oceanis-43-sailfin.jpg",
+        "imageAttribution": "Azure Helm fleet catalogue",
+        "tagline": "Performance sailing comfort for island passages along the Dalmatian coast.",
+        "description": (
+            "The Hanse 510 is a contemporary sailing yacht with a self-tacking jib, twin wheels, "
+            "and a bright five-cabin interior. Departing Marina Kaštela, she is ideal for smooth "
+            "Dalmatian itineraries between Trogir, Hvar, Vis, and the Kornati archipelago."
+        ),
+        "highlights": [
+            "Self-tacking jib system",
+            "Twin-wheel cockpit",
+            "Five-cabin family layout",
+            "Electric winch package",
         ],
     },
 ]

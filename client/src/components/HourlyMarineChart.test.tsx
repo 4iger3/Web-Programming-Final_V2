@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { HourlyMarineChart } from './HourlyMarineChart';
 import type { HourlyTelemetryPoint } from '../types/yacht';
@@ -53,6 +53,31 @@ describe('HourlyMarineChart', () => {
     expect(
       Array.from(container.querySelectorAll('.sailing-forecast__axis-label')).map((label) => label.textContent)
     ).toEqual(['0 m/s', '2 m/s', '4 m/s', '6 m/s', '8 m/s', '10 m/s', '12 m/s', '14 m/s', '16 m/s', '18 m/s', '20 m/s']);
+  });
+
+  it('expands the wind chart into a larger dialog and returns to the compact chart', () => {
+    render(
+      <HourlyMarineChart
+        hourly={forecast}
+        units="metric"
+        windOnly
+        onShowConditions={() => undefined}
+      />
+    );
+
+    const expandButton = screen.getByRole('button', { name: 'Expand wind forecast chart' });
+    fireEvent.click(expandButton);
+
+    const dialog = screen.getByRole('dialog', { name: 'Expanded 72-hour wind forecast' });
+    expect(dialog).toBeTruthy();
+    expect(
+      screen.getByRole('img', { name: 'Next 72 hours of wind speed' }).getAttribute('viewBox')
+    ).toBe('0 0 1200 520');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Close chart' }));
+
+    expect(screen.queryByRole('dialog', { name: 'Expanded 72-hour wind forecast' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Expand wind forecast chart' })).toBe(document.activeElement);
   });
 
   it('lets winds above 20 m/s pass outside the plot before clipping', () => {

@@ -23,6 +23,7 @@ import type { Booking, UnitSystem, Yacht, YachtConditions } from '../types/yacht
 import { formatCurrencyEur, formatTemp, formatWind } from '../utils/units';
 import { HourlyMarineChart } from './HourlyMarineChart';
 import { GuestPhoneField } from './GuestPhoneField';
+import { useDialogFocus } from '../hooks/useDialogFocus';
 
 interface YachtDetailModalProps {
   yacht: Yacht;
@@ -31,7 +32,7 @@ interface YachtDetailModalProps {
   isFavorite: boolean;
   isAvailabilitySubscribed: boolean;
   onClose: () => void;
-  onToggleFavorite: (slug: string) => void;
+  onToggleFavorite: (slug: string) => Promise<boolean>;
   onToggleAvailabilitySubscription: (slug: string, subscribed: boolean) => Promise<void>;
   onRequestSignIn: () => void;
   onBookingCreated: (booking: Booking) => void;
@@ -68,12 +69,14 @@ function isSuperyacht(yacht: Yacht): boolean {
 interface GalleryCarouselProps {
   images: { src: string; alt: string }[];
   onClose: () => void;
+  closeDisabled: boolean;
 }
 
-const GalleryCarousel: React.FC<GalleryCarouselProps> = ({ images, onClose }) => {
+const GalleryCarousel: React.FC<GalleryCarouselProps> = ({ images, onClose, closeDisabled }) => {
   const [current, setCurrent] = useState(0);
   const [direction, setDirection] = useState<'left' | 'right' | null>(null);
   const [animating, setAnimating] = useState(false);
+  const [isExpanded, setIsExpanded] = useState(false);
   // Track which images failed to load — skip those
   const [failed, setFailed] = useState<Set<number>>(new Set());
   const timeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -101,10 +104,16 @@ const GalleryCarousel: React.FC<GalleryCarouselProps> = ({ images, onClose }) =>
     const handler = (e: KeyboardEvent) => {
       if (e.key === 'ArrowLeft') navigate('left');
       if (e.key === 'ArrowRight') navigate('right');
+      if (e.key === 'Escape' && isExpanded) {
+        e.stopImmediatePropagation();
+        setIsExpanded(false);
+      }
     };
-    window.addEventListener('keydown', handler);
-    return () => window.removeEventListener('keydown', handler);
-  });
+    window.addEventListener('keydown', handler, true);
+    return () => window.removeEventListener('keydown', handler, true);
+  }, [isExpanded]);
+
+  const toggleExpanded = () => setIsExpanded((expanded) => !expanded);
 
   // Map original index → valid index for failed tracking
   const handleError = (originalIdx: number) => {
@@ -120,19 +129,33 @@ const GalleryCarousel: React.FC<GalleryCarouselProps> = ({ images, onClose }) =>
     : 'gallery__slide--active';
 
   return (
-    <div className="gallery">
+    <div
+      className={`gallery${isExpanded ? ' gallery--expanded' : ''}`}
+      onClick={(event) => {
+        if (isExpanded && event.target === event.currentTarget) {
+          setIsExpanded(false);
+        }
+      }}
+    >
       <div className="gallery__track">
-        <img
-          key={validImages[validCurrent].src}
-          src={validImages[validCurrent].src}
-          alt={validImages[validCurrent].alt}
-          className={`gallery__img ${slideClass}`}
-          onError={() => {
-            // Find original index
-            const origIdx = images.findIndex(img => img.src === validImages[validCurrent].src);
-            if (origIdx >= 0) handleError(origIdx);
-          }}
-        />
+        <button
+          type="button"
+          className="gallery__image-toggle"
+          aria-label={`${isExpanded ? 'Shrink' : 'Expand'} photo: ${validImages[validCurrent].alt}`}
+          aria-expanded={isExpanded}
+          onClick={toggleExpanded}
+        >
+          <img
+            key={validImages[validCurrent].src}
+            src={validImages[validCurrent].src}
+            alt={validImages[validCurrent].alt}
+            className={`gallery__img ${slideClass}`}
+            onError={() => {
+              const origIdx = images.findIndex(img => img.src === validImages[validCurrent].src);
+              if (origIdx >= 0) handleError(origIdx);
+            }}
+          />
+        </button>
 
         {validImages.length > 1 && (
           <>
@@ -194,6 +217,7 @@ const GalleryCarousel: React.FC<GalleryCarouselProps> = ({ images, onClose }) =>
         type="button"
         className="yacht-modal__close"
         aria-label="Close yacht details modal"
+        disabled={closeDisabled}
         onClick={onClose}
       >
         <X size={20} />
@@ -238,15 +262,39 @@ export const YachtDetailModal: React.FC<YachtDetailModalProps> = ({
   const currentConditionsButtonRef = useRef<HTMLButtonElement>(null);
   const focusFlipButtonRef = useRef<'wind' | 'conditions' | null>(null);
   const [submitting, setSubmitting] = useState<boolean>(false);
+  const [bookingConfirmationOpen, setBookingConfirmationOpen] = useState(false);
+  const bookingConfirmationCloseButtonRef = useRef<HTMLButtonElement>(null);
   const [bookingFeedback, setBookingFeedback] = useState<{
+    type: 'error';
+    message: string;
+  } | null>(null);
+  const [availabilityFeedback, setAvailabilityFeedback] = useState<{
     type: 'success' | 'error';
     message: string;
   } | null>(null);
-  const [availabilityFeedback, setAvailabilityFeedback] = useState<string | null>(null);
   const [availabilityBusy, setAvailabilityBusy] = useState(false);
+  const [favoriteBusy, setFavoriteBusy] = useState(false);
+  const [favoriteFeedback, setFavoriteFeedback] = useState<{
+    type: 'success' | 'error';
+    message: string;
+  } | null>(null);
+  const [detailError, setDetailError] = useState<string | null>(null);
+  const [telemetryError, setTelemetryError] = useState<string | null>(null);
+  const [detailRetryCount, setDetailRetryCount] = useState(0);
+  const dialogRef = useRef<HTMLDivElement>(null);
+  const bookingConfirmationRef = useRef<HTMLElement>(null);
 
   const galleryImages = useMemo(() => getGalleryImages(yacht), [yacht]);
+  const requestClose = () => {
+    if (!submitting && !availabilityBusy && !refreshingMeteo) onClose();
+  };
 
+  useDialogFocus(dialogRef, true, requestClose);
+  useDialogFocus(
+    bookingConfirmationRef,
+    bookingConfirmationOpen,
+    () => setBookingConfirmationOpen(false)
+  );
   useEffect(() => {
     if (focusFlipButtonRef.current === null) return;
     const ref = focusFlipButtonRef.current === 'wind'
@@ -259,14 +307,19 @@ export const YachtDetailModal: React.FC<YachtDetailModalProps> = ({
   useEffect(() => {
     let active = true;
     setLoadingDetail(true);
+    setDetailError(null);
     fetchYachtDetail(yacht.slug)
       .then((res) => {
         if (!active) return;
         setConditions(res.conditions);
         setYachtBookings(res.bookings);
       })
-      .catch(() => {
-        // Retain summary conditions passed from catalog card if detail call fails
+      .catch((reason) => {
+        if (active) {
+          setDetailError(
+            reason instanceof Error ? reason.message : 'Detailed yacht information could not be loaded.'
+          );
+        }
       })
       .finally(() => {
         if (active) setLoadingDetail(false);
@@ -275,17 +328,7 @@ export const YachtDetailModal: React.FC<YachtDetailModalProps> = ({
     return () => {
       active = false;
     };
-  }, [yacht.slug]);
-
-  useEffect(() => {
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        onClose();
-      }
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [onClose]);
+  }, [yacht.slug, detailRetryCount]);
 
   useEffect(() => {
     if (isAuthenticated && reservationRequested) {
@@ -309,9 +352,14 @@ export const YachtDetailModal: React.FC<YachtDetailModalProps> = ({
 
   const handleRefreshTelemetry = async () => {
     setRefreshingMeteo(true);
+    setTelemetryError(null);
     try {
       const fresh = await refreshYachtConditions(yacht.slug);
       setConditions(fresh);
+    } catch (reason) {
+      setTelemetryError(
+        reason instanceof Error ? reason.message : 'Weather and marine conditions could not be refreshed.'
+      );
     } finally {
       setRefreshingMeteo(false);
     }
@@ -332,6 +380,20 @@ export const YachtDetailModal: React.FC<YachtDetailModalProps> = ({
       });
       return;
     }
+    if (!startDate || !endDate || endDate <= startDate) {
+      setBookingFeedback({
+        type: 'error',
+        message: 'Choose a disembarkation date after the embarkation date.',
+      });
+      return;
+    }
+    if (!Number.isInteger(guestsCount) || guestsCount < 1 || guestsCount > yacht.guests) {
+      setBookingFeedback({
+        type: 'error',
+        message: `Guest count must be between 1 and ${yacht.guests}.`,
+      });
+      return;
+    }
     setSubmitting(true);
     try {
       const created = await createBooking({
@@ -348,10 +410,8 @@ export const YachtDetailModal: React.FC<YachtDetailModalProps> = ({
       });
       setYachtBookings((prev) => [created, ...prev]);
       onBookingCreated(created);
-      setBookingFeedback({
-        type: 'success',
-        message: `Reservation ${created.id} confirmed and persisted in Redis NoSQL.`,
-      });
+      setBookingFeedback(null);
+      setBookingConfirmationOpen(true);
       setGuestName('');
       setGuestEmail('');
       setGuestPhone('');
@@ -399,19 +459,44 @@ export const YachtDetailModal: React.FC<YachtDetailModalProps> = ({
     setAvailabilityFeedback(null);
     try {
       await onToggleAvailabilitySubscription(yacht.slug, isAvailabilitySubscribed);
-      setAvailabilityFeedback(
-        isAvailabilitySubscribed
+      setAvailabilityFeedback({
+        type: 'success',
+        message: isAvailabilitySubscribed
           ? 'Availability notifications removed.'
           : `You will be notified by email and in the site. ${
               activeBooking ? `Expected release: ${activeBooking.endDate}.` : ''
-            }`
-      );
+            }`,
+      });
     } catch (reason) {
       setAvailabilityFeedback(
-        reason instanceof Error ? reason.message : 'Unable to update notification subscription.'
+        {
+          type: 'error',
+          message: reason instanceof Error ? reason.message : 'Unable to update notification subscription.',
+        }
       );
     } finally {
       setAvailabilityBusy(false);
+    }
+  };
+
+  const handleFavoriteToggle = async () => {
+    if (favoriteBusy) return;
+    setFavoriteBusy(true);
+    setFavoriteFeedback(null);
+    try {
+      const updated = await onToggleFavorite(yacht.slug);
+      setFavoriteFeedback(updated
+        ? { type: 'success', message: 'Shortlist updated.' }
+        : { type: 'error', message: 'Could not update the shortlist. Please try again.' });
+    } catch (reason) {
+      setFavoriteFeedback(
+        {
+          type: 'error',
+          message: reason instanceof Error ? reason.message : 'Could not update the shortlist. Please try again.',
+        }
+      );
+    } finally {
+      setFavoriteBusy(false);
     }
   };
 
@@ -421,12 +506,18 @@ export const YachtDetailModal: React.FC<YachtDetailModalProps> = ({
       role="dialog"
       aria-modal="true"
       aria-labelledby="yacht-modal-title"
-      onClick={onClose}
+      onClick={(event) => {
+        if (event.target === event.currentTarget) requestClose();
+      }}
     >
-      <div className="yacht-modal" onClick={(e) => e.stopPropagation()}>
+      <div ref={dialogRef} className="yacht-modal" tabIndex={-1} onClick={(e) => e.stopPropagation()}>
 
         {/* ── Gallery carousel (replaces single hero image) ── */}
-        <GalleryCarousel images={galleryImages} onClose={onClose} />
+        <GalleryCarousel
+          images={galleryImages}
+          onClose={requestClose}
+          closeDisabled={submitting || availabilityBusy || refreshingMeteo}
+        />
 
         {/* Hero overlay info (layered on top of gallery) */}
         <div className="yacht-modal__hero-info">
@@ -455,12 +546,22 @@ export const YachtDetailModal: React.FC<YachtDetailModalProps> = ({
               <button
                 type="button"
                 className="btn btn--outline"
-                onClick={() => onToggleFavorite(yacht.slug)}
+                disabled={favoriteBusy}
+                aria-busy={favoriteBusy}
+                onClick={() => void handleFavoriteToggle()}
               >
                 <Heart size={15} fill={isFavorite ? '#fb7185' : 'none'} color={isFavorite ? '#fb7185' : 'currentColor'} />
-                {isFavorite ? 'Shortlisted' : 'Shortlist'}
+                {favoriteBusy ? 'Saving…' : isFavorite ? 'Shortlisted' : 'Shortlist'}
               </button>
             </div>
+            {favoriteFeedback && (
+              <p
+                className={`availability-alert__feedback availability-alert__feedback--${favoriteFeedback.type}`}
+                role={favoriteFeedback.type === 'error' ? 'alert' : 'status'}
+              >
+                {favoriteFeedback.message}
+              </p>
+            )}
 
             <p className="yacht-modal__description">{yacht.description}</p>
 
@@ -490,8 +591,11 @@ export const YachtDetailModal: React.FC<YachtDetailModalProps> = ({
                 </button>
               )}
               {availabilityFeedback && (
-                <p className="availability-alert__feedback" role="status">
-                  {availabilityFeedback}
+                <p
+                  className={`availability-alert__feedback availability-alert__feedback--${availabilityFeedback.type}`}
+                  role={availabilityFeedback.type === 'error' ? 'alert' : 'status'}
+                >
+                  {availabilityFeedback.message}
                 </p>
               )}
             </section>
@@ -521,7 +625,10 @@ export const YachtDetailModal: React.FC<YachtDetailModalProps> = ({
               </div>
               <div className="yacht-modal__spec-box">
                 <span>Cruising / Max</span>
-                <strong>{yacht.cruisingSpeedKnots} / {yacht.maxSpeedKnots} kn</strong>
+                <strong>
+                  {formatWind(yacht.cruisingSpeedKnots * 1.852, units)} /{' '}
+                  {formatWind(yacht.maxSpeedKnots * 1.852, units)}
+                </strong>
               </div>
               <div className="yacht-modal__spec-box">
                 <span>Builder / Year</span>
@@ -567,6 +674,7 @@ export const YachtDetailModal: React.FC<YachtDetailModalProps> = ({
               <button
                 type="button"
                 className="booking-card__close"
+                disabled={submitting}
                 onClick={() => setReservationOpen(false)}
               >
                 Back to yacht details
@@ -614,6 +722,7 @@ export const YachtDetailModal: React.FC<YachtDetailModalProps> = ({
                     id="start-date"
                     type="date"
                     required
+                    min={today}
                     value={startDate}
                     onChange={(e) => setStartDate(e.target.value)}
                   />
@@ -624,11 +733,17 @@ export const YachtDetailModal: React.FC<YachtDetailModalProps> = ({
                     id="end-date"
                     type="date"
                     required
+                    min={startDate || today}
                     value={endDate}
                     onChange={(e) => setEndDate(e.target.value)}
                   />
                 </div>
               </div>
+              {charterEstimate.days <= 0 && (
+                <p className="booking-date-hint" role="status">
+                  Select a disembarkation date after the embarkation date to continue.
+                </p>
+              )}
 
               <div className="booking-card__row">
                 <div className="booking-card__field">
@@ -638,6 +753,7 @@ export const YachtDetailModal: React.FC<YachtDetailModalProps> = ({
                     type="number"
                     min={1}
                     max={yacht.guests}
+                    required
                     value={guestsCount}
                     onChange={(e) => setGuestsCount(Number(e.target.value))}
                   />
@@ -715,7 +831,7 @@ export const YachtDetailModal: React.FC<YachtDetailModalProps> = ({
               {bookingFeedback && (
                 <div
                   className={`booking-card__alert booking-card__alert--${bookingFeedback.type}`}
-                  role="status"
+                  role={bookingFeedback.type === 'error' ? 'alert' : 'status'}
                 >
                   {bookingFeedback.message}
                 </div>
@@ -749,6 +865,24 @@ export const YachtDetailModal: React.FC<YachtDetailModalProps> = ({
                   aria-hidden={showWindForecast}
                   inert={showWindForecast}
                 >
+                  {detailError && (
+                    <div className="telemetry-feedback" role="alert">
+                      <p>Detailed yacht information could not be loaded: {detailError}</p>
+                      <button
+                        type="button"
+                        className="btn btn--outline"
+                        onClick={() => setDetailRetryCount((count) => count + 1)}
+                      >
+                        Retry details
+                      </button>
+                    </div>
+                  )}
+                  {telemetryError && (
+                    <p className="telemetry-feedback" role="alert">
+                      Weather update failed: {telemetryError}
+                    </p>
+                  )}
+                  {refreshingMeteo && <p role="status">Refreshing weather and marine conditions…</p>}
                   <div className="telemetry-panel">
                     <div className="telemetry-panel__header">
                       <div>
@@ -825,7 +959,7 @@ export const YachtDetailModal: React.FC<YachtDetailModalProps> = ({
 
                       <div className="telemetry-panel__metric">
                         <span><Waves size={13} /> Sea Surface Temp</span>
-                        <strong>{formatTemp(marine?.seaTemperatureC, units)}</strong>
+                        <strong>{formatTemp(marine?.seaTemperatureC)}</strong>
                         <small>
                           Swell:{' '}
                           {marine?.swellHeightM !== null && marine?.swellHeightM !== undefined
@@ -844,7 +978,7 @@ export const YachtDetailModal: React.FC<YachtDetailModalProps> = ({
 
                       <div className="telemetry-panel__metric">
                         <span><Thermometer size={13} /> Local Air Weather</span>
-                        <strong>{formatTemp(weather?.temperatureC, units)}</strong>
+                        <strong>{formatTemp(weather?.temperatureC)}</strong>
                         <small>
                           {weather?.condition.label ?? 'Unavailable'} • Humidity{' '}
                           {weather?.humidityPercent ?? '—'}%
@@ -910,6 +1044,50 @@ export const YachtDetailModal: React.FC<YachtDetailModalProps> = ({
             </div>
           </div>
         </div>
+        {bookingConfirmationOpen && (
+          <div className="booking-confirmation-backdrop">
+            <section
+              ref={bookingConfirmationRef}
+              className="booking-confirmation-frame"
+              role="alertdialog"
+              aria-modal="true"
+              aria-labelledby="booking-confirmation-title"
+              aria-describedby="booking-confirmation-message"
+              tabIndex={-1}
+            >
+              <div className="booking-confirmation-frame__gutter" aria-hidden="true">
+                <Waves />
+                <Anchor />
+                <Compass />
+                <Anchor />
+                <Waves />
+              </div>
+              <div className="booking-confirmation">
+                <button
+                  type="button"
+                  className="booking-confirmation__close"
+                  aria-label="Close reservation confirmation"
+                  ref={bookingConfirmationCloseButtonRef}
+                  onClick={() => setBookingConfirmationOpen(false)}
+                >
+                  <X size={18} />
+                </button>
+                <CheckCircle2 className="booking-confirmation__icon" size={42} aria-hidden="true" />
+                <h2 id="booking-confirmation-title">Reservation confirmed</h2>
+                <p id="booking-confirmation-message">
+                  {yacht.name} has been reserved in your name. Our manager will contact you shortly.
+                </p>
+              </div>
+              <div className="booking-confirmation-frame__gutter" aria-hidden="true">
+                <Waves />
+                <Anchor />
+                <Compass />
+                <Anchor />
+                <Waves />
+              </div>
+            </section>
+          </div>
+        )}
       </div>
     </div>
   );

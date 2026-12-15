@@ -4,8 +4,8 @@
  * Unit tests for the YachtCard component covering:
  *  - Rendering of yacht name, port, price, specs
  *  - Keeping yacht-specific weather out of the fleet overview
- *  - Favourite toggle: aria-pressed state, callback invocation, stopPropagation
- *  - Keyboard navigation: Enter / Space triggers onSelect
+ *  - Favourite toggle: aria-pressed state and callback invocation
+ *  - Details button: native keyboard activation without nested interactive controls
  */
 import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
@@ -89,7 +89,9 @@ function renderCard(overrides: Partial<Yacht> = {}, {
     ...render(
       <YachtCard
         yacht={yacht}
+        units="nautical"
         isFavorite={isFavorite}
+        isFavoriteBusy={false}
         onSelect={onSelect}
         onToggleFavorite={onToggleFavorite}
       />
@@ -118,11 +120,11 @@ describe('YachtCard – rendering', () => {
     expect(screen.getByText(/€4[,.]?500/)).toBeTruthy();
   });
 
-  it('displays length, capacity and cruising speed specs', () => {
+  it('displays length, capacity and cruising speed in knots', () => {
     renderCard();
     expect(screen.getByText('15.2 m')).toBeTruthy();
     expect(screen.getByText('8 guests')).toBeTruthy();
-    expect(screen.getByText('18 kn')).toBeTruthy();
+    expect(screen.getByText('18.0 kn')).toBeTruthy();
   });
 
   it('displays the yacht category badge', () => {
@@ -165,7 +167,7 @@ describe('YachtCard – favourite toggle', () => {
     expect(onToggleFavorite).toHaveBeenCalledWith('test-yacht-01');
   });
 
-  it('does NOT call onSelect when the favourite button is clicked (stopPropagation)', () => {
+  it('does NOT call onSelect when the separate favourite button is clicked', () => {
     const onSelect = vi.fn();
     const onToggleFavorite = vi.fn();
     renderCard({ slug: 'test-yacht-01' }, { onSelect, onToggleFavorite });
@@ -178,36 +180,17 @@ describe('YachtCard – favourite toggle', () => {
 // ─── onSelect interactions ───────────────────────────────────────────────────
 
 describe('YachtCard – onSelect interactions', () => {
-  it('calls onSelect when the card article is clicked', () => {
+  it('calls onSelect when the yacht details button is clicked', () => {
     const onSelect = vi.fn();
     renderCard({}, { onSelect });
-    const article = document.querySelector('article.yacht-card')!;
-    fireEvent.click(article);
+    fireEvent.click(screen.getByRole('button', { name: /view test yacht orion details/i }));
     expect(onSelect).toHaveBeenCalledOnce();
     expect(onSelect).toHaveBeenCalledWith(expect.objectContaining({ slug: 'test-yacht-01' }));
   });
 
-  it('calls onSelect when Enter is pressed on the card', () => {
-    const onSelect = vi.fn();
-    renderCard({}, { onSelect });
-    const article = document.querySelector('article.yacht-card')!;
-    fireEvent.keyDown(article, { key: 'Enter' });
-    expect(onSelect).toHaveBeenCalledOnce();
-  });
-
-  it('calls onSelect when Space is pressed on the card', () => {
-    const onSelect = vi.fn();
-    renderCard({}, { onSelect });
-    const article = document.querySelector('article.yacht-card')!;
-    fireEvent.keyDown(article, { key: ' ' });
-    expect(onSelect).toHaveBeenCalledOnce();
-  });
-
-  it('does NOT call onSelect when an unrelated key is pressed', () => {
-    const onSelect = vi.fn();
-    renderCard({}, { onSelect });
-    const article = document.querySelector('article.yacht-card')!;
-    fireEvent.keyDown(article, { key: 'Tab' });
-    expect(onSelect).not.toHaveBeenCalled();
+  it('exposes details as a native keyboard-accessible button', () => {
+    renderCard();
+    const detailsButton = screen.getByRole('button', { name: /view test yacht orion details/i });
+    expect(detailsButton.tagName).toBe('BUTTON');
   });
 });

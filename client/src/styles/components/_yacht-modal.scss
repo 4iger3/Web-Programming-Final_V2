@@ -183,6 +183,30 @@
   }
 }
 
+.telemetry-feedback {
+  padding: $space-3;
+  border: 1px solid rgba(220, 38, 38, 0.45);
+  border-radius: $radius-md;
+  color: #991b1b;
+  background: #fff7f7;
+  font-size: rem(13);
+}
+
+.availability-alert__feedback {
+  &--error {
+    color: #991b1b;
+  }
+
+  &--success {
+    color: $color-status-optimal;
+  }
+}
+
+.booking-date-hint {
+  color: #92400e;
+  font-size: rem(13);
+}
+
 .telemetry-panel {
   border-radius: $radius-lg;
   border: 1px solid #cce0f5;
@@ -427,6 +451,97 @@
   }
 }
 
+.sailing-forecast-dialog {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  max-width: none;
+  height: 100%;
+  max-height: none;
+  margin: 0;
+  padding: $space-5;
+  border: 0;
+  background: transparent;
+  overflow: auto;
+
+  &::backdrop {
+    background: rgba(6, 19, 37, 0.72);
+    backdrop-filter: blur(4px);
+  }
+
+  &__content {
+    width: min(1200px, 100%);
+    max-height: calc(100dvh - #{$space-10});
+    margin: auto;
+    padding: $space-5;
+    overflow: auto;
+    border: 1px solid $color-border-subtle;
+    border-radius: $radius-lg;
+    background: $color-surface-card;
+    box-shadow: $shadow-lg;
+  }
+
+  &__header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: $space-4;
+    margin-bottom: $space-4;
+
+    h2 {
+      color: $color-navy-900;
+      font-size: rem(20);
+    }
+
+    button {
+      flex-shrink: 0;
+    }
+  }
+}
+
+.sailing-forecast--expanded {
+  .sailing-forecast__scroll {
+    overflow: visible;
+
+    svg {
+      min-width: 0;
+      height: min(55dvh, 520px);
+    }
+  }
+
+  .sailing-forecast__line {
+    stroke-width: 3.5;
+  }
+
+  .sailing-forecast__point {
+    stroke-width: 1.5;
+  }
+
+  .sailing-forecast__axis-label,
+  .sailing-forecast__time-label {
+    font-size: 13px;
+  }
+}
+
+@include respond-below(sm) {
+  .sailing-forecast-dialog {
+    padding: $space-2;
+
+    &__content {
+      max-height: calc(100dvh - #{$space-4});
+      padding: $space-3;
+    }
+
+    &__header {
+      align-items: flex-start;
+
+      h2 {
+        font-size: rem(17);
+      }
+    }
+  }
+}
+
 .booking-card {
   background: $color-surface-bg;
   border: 1px solid $color-border-subtle;
@@ -544,6 +659,125 @@
   }
 }
 
+.booking-confirmation-backdrop {
+  position: absolute;
+  inset: 0;
+  z-index: $z-modal + 10;
+  display: grid;
+  place-items: center;
+  padding: $space-4;
+  background: rgba(6, 19, 37, 0.76);
+  backdrop-filter: blur(5px);
+}
+
+.booking-confirmation-frame {
+  width: min(520px, 100%);
+  padding: $space-3;
+  border: 1px solid rgba(125, 211, 252, 0.48);
+  border-radius: $radius-xl;
+  background:
+    radial-gradient(ellipse at 50% 0%, rgba(14, 165, 233, 0.28), transparent 68%),
+    linear-gradient(145deg, #0b3152, #0b1f3a);
+  box-shadow: 0 24px 70px rgba(0, 0, 0, 0.42);
+  animation: booking-confirmation-arrive 420ms cubic-bezier(0.2, 0.8, 0.2, 1) both,
+    booking-confirmation-glow 2.2s ease-in-out 2;
+
+  &__gutter {
+    display: flex;
+    justify-content: space-around;
+    align-items: center;
+    gap: $space-3;
+    padding: $space-2 $space-3;
+    color: #a5e8ff;
+
+    svg {
+      width: 20px;
+      height: 20px;
+      stroke-width: 1.7;
+      filter: drop-shadow(0 2px 6px rgba(14, 165, 233, 0.5));
+    }
+
+    svg:nth-child(even) {
+      color: #f2d18a;
+    }
+  }
+}
+
+.booking-confirmation {
+  position: relative;
+  padding: $space-8 $space-6;
+  border: 2px solid #8bdaf3;
+  border-radius: $radius-lg;
+  background: linear-gradient(145deg, #ffffff 0%, #effaff 100%);
+  text-align: center;
+
+  &__close {
+    position: absolute;
+    top: $space-3;
+    right: $space-3;
+    display: grid;
+    place-items: center;
+    width: 36px;
+    height: 36px;
+    border: 1px solid $color-border-subtle;
+    border-radius: 50%;
+    background: $color-surface-card;
+    color: $color-navy-900;
+    cursor: pointer;
+
+    &:hover {
+      background: $color-surface-muted;
+    }
+
+    &:focus-visible {
+      @include focus-ring;
+    }
+  }
+
+  &__icon {
+    margin-bottom: $space-3;
+    color: $color-status-optimal;
+  }
+
+  h2 {
+    margin: 0;
+    color: $color-navy-900;
+    font-family: $font-display;
+    font-size: clamp(rem(20), 4vw, rem(28));
+  }
+
+  p {
+    max-width: 390px;
+    margin: $space-3 auto 0;
+    color: $color-text-secondary;
+    font-size: rem(15);
+    line-height: 1.65;
+  }
+}
+
+@keyframes booking-confirmation-arrive {
+  from {
+    opacity: 0;
+    transform: translateY(14px) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes booking-confirmation-glow {
+  50% {
+    box-shadow: 0 24px 70px rgba(0, 0, 0, 0.42), 0 0 28px rgba(56, 189, 248, 0.65);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .booking-confirmation-frame {
+    animation: none;
+  }
+}
+
 .booking-entry {
   display: flex;
   flex-direction: column;
@@ -651,6 +885,23 @@
     inset: 0;
   }
 
+  &__image-toggle {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    padding: 0;
+    overflow: hidden;
+    border: 0;
+    background: transparent;
+    cursor: zoom-in;
+
+    &:focus-visible {
+      @include focus-ring;
+      z-index: 1;
+    }
+  }
+
   &__img {
     position: absolute;
     inset: 0;
@@ -659,6 +910,7 @@
     object-fit: cover;
     transform: scale(1.001);
     transition: transform 650ms cubic-bezier(0.22, 1, 0.36, 1), opacity 380ms ease;
+    pointer-events: none;
   }
 
   &__slide--active {
@@ -748,5 +1000,24 @@
     color: #fff;
     font-size: rem(11);
     font-weight: 700;
+  }
+
+  &--expanded {
+    position: fixed;
+    inset: 0;
+    z-index: $z-modal + 1;
+    width: 100vw;
+    height: 100dvh;
+    max-height: 100dvh;
+    background: rgba(6, 19, 37, 0.96);
+
+    .gallery__image-toggle {
+      cursor: zoom-out;
+    }
+
+    .gallery__img {
+      object-fit: contain;
+      transform: none;
+    }
   }
 }

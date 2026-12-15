@@ -58,3 +58,29 @@
     font-weight: 700;
   }
 }
+
+.booking-cancel-confirm {
+  padding: $space-3;
+  border: 1px solid $color-border-subtle;
+  border-radius: $radius-md;
+  background: $color-surface-card;
+  display: flex;
+  flex-direction: column;
+  gap: $space-2;
+
+  > div {
+    display: flex;
+    flex-wrap: wrap;
+    gap: $space-2;
+  }
+
+  p {
+    font-size: rem(13);
+    color: $color-text-primary;
+  }
+}
+
+.drawer-error {
+  color: #991b1b;
+  font-size: rem(13);
+}

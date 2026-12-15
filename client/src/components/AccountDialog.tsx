@@ -1,6 +1,7 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { LogIn, UserPlus, X } from 'lucide-react';
 import { loginAccount, registerAccount, type AuthUser } from '../api/client';
+import { useDialogFocus } from '../hooks/useDialogFocus';
 
 interface AccountDialogProps {
   initialMode?: 'login' | 'register';
@@ -19,6 +20,9 @@ export const AccountDialog: React.FC<AccountDialogProps> = ({
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const dialogRef = useRef<HTMLElement>(null);
+
+  useDialogFocus(dialogRef, true, busy ? undefined : onClose);
 
   const submit = async (event: React.FormEvent) => {
     event.preventDefault();
@@ -38,15 +42,23 @@ export const AccountDialog: React.FC<AccountDialogProps> = ({
   };
 
   return (
-    <div className="account-dialog-backdrop" role="presentation" onClick={onClose}>
+    <div
+      className="account-dialog-backdrop"
+      role="presentation"
+      onClick={(event) => {
+        if (event.target === event.currentTarget && !busy) onClose();
+      }}
+    >
       <section
+        ref={dialogRef}
         className="account-dialog"
         role="dialog"
         aria-modal="true"
         aria-labelledby="account-dialog-title"
+        tabIndex={-1}
         onClick={(event) => event.stopPropagation()}
       >
-        <button className="btn btn--outline account-dialog__close" type="button" aria-label="Close" onClick={onClose}>
+        <button className="btn btn--outline account-dialog__close" type="button" aria-label="Close" disabled={busy} onClick={onClose}>
           <X size={17} />
         </button>
         <h2 id="account-dialog-title">
@@ -59,6 +71,7 @@ export const AccountDialog: React.FC<AccountDialogProps> = ({
               Username
               <input
                 autoComplete="username"
+                data-dialog-autofocus
                 minLength={3}
                 required
                 value={username}
@@ -71,6 +84,7 @@ export const AccountDialog: React.FC<AccountDialogProps> = ({
             <input
               type="email"
               autoComplete="email"
+              data-dialog-autofocus={mode === 'login' ? true : undefined}
               required
               value={email}
               onChange={(event) => setEmail(event.target.value)}
@@ -96,6 +110,7 @@ export const AccountDialog: React.FC<AccountDialogProps> = ({
         <button
           type="button"
           className="account-dialog__switch"
+          disabled={busy}
           onClick={() => {
             setMode((current) => (current === 'register' ? 'login' : 'register'));
             setError(null);

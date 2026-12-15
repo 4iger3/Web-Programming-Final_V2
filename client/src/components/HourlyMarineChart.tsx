@@ -1,5 +1,6 @@
-import React, { useId } from 'react';
-import { ChevronLeft } from 'lucide-react';
+import React, { useEffect, useId, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
+import { ChevronLeft, Maximize2, Minimize2 } from 'lucide-react';
 import type { HourlyTelemetryPoint, UnitSystem } from '../types/yacht';
 import { formatWind } from '../utils/units';
 
@@ -36,16 +37,52 @@ export const HourlyMarineChart: React.FC<HourlyMarineChartProps> = ({
   onShowConditions,
   backButtonRef,
 }) => {
+  const [isExpanded, setIsExpanded] = useState(false);
+  const expandButtonRef = useRef<HTMLButtonElement>(null);
+  const closeButtonRef = useRef<HTMLButtonElement>(null);
+  const dialogRef = useRef<HTMLDialogElement>(null);
+
+  useEffect(() => {
+    if (!isExpanded) return;
+
+    const dialog = dialogRef.current;
+    if (dialog && !dialog.open) {
+      if (typeof dialog.showModal === 'function') {
+        dialog.showModal();
+      } else {
+        dialog.setAttribute('open', '');
+      }
+    }
+    closeButtonRef.current?.focus();
+
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        event.stopPropagation();
+        setIsExpanded(false);
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown, true);
+
+    return () => {
+      window.removeEventListener('keydown', handleKeyDown, true);
+      if (dialog?.open && typeof dialog.close === 'function') {
+        dialog.close();
+      }
+      expandButtonRef.current?.focus();
+    };
+  }, [isExpanded]);
+
   const points = hourly.slice(0, 72);
   if (points.length < 2) {
     return null;
   }
 
-  const width = 840;
-  const height = 220;
-  const padX = 46;
-  const padRight = 52;
-  const padY = 22;
+  const width = isExpanded ? 1200 : 840;
+  const height = isExpanded ? 520 : 220;
+  const padX = isExpanded ? 70 : 46;
+  const padRight = isExpanded ? 76 : 52;
+  const padY = isExpanded ? 40 : 22;
   const plotHeight = height - padY * 2;
   const plotWidth = width - padX - padRight;
   const waves = points.map((point) => point.waveHeightM);
@@ -86,9 +123,9 @@ export const HourlyMarineChart: React.FC<HourlyMarineChartProps> = ({
     ? Array.from({ length: 11 }, (_, index) => index * 2)
     : [windMax, windMax / 2, 0];
 
-  return (
+  const chart = (
     <section
-      className={`telemetry-panel__chart${windOnly ? ' sailing-forecast--wind-only' : ''}`}
+      className={`telemetry-panel__chart${windOnly ? ' sailing-forecast--wind-only' : ''}${isExpanded ? ' sailing-forecast--expanded' : ''}`}
       aria-label={windOnly ? 'Wind forecast chart' : undefined}
       aria-labelledby={windOnly ? undefined : 'sailing-forecast-title'}
     >
@@ -111,23 +148,38 @@ export const HourlyMarineChart: React.FC<HourlyMarineChartProps> = ({
         </div>
       )}
 
-      {windOnly && onShowConditions && (
+      {windOnly && (onShowConditions || !isExpanded) && (
         <div className="sailing-forecast__toolbar">
-          <button
-            type="button"
-            className="btn btn--outline sailing-forecast__back"
-            ref={backButtonRef}
-            onClick={onShowConditions}
-          >
-            <ChevronLeft size={14} />
-            Current Forecast
-          </button>
+          {onShowConditions && (
+            <button
+              type="button"
+              className="btn btn--outline sailing-forecast__back"
+              ref={backButtonRef}
+              onClick={onShowConditions}
+            >
+              <ChevronLeft size={14} />
+              Current Forecast
+            </button>
+          )}
+          {!isExpanded && (
+            <button
+              type="button"
+              className="btn btn--outline sailing-forecast__expand"
+              ref={expandButtonRef}
+              onClick={() => setIsExpanded(true)}
+              aria-label="Expand wind forecast chart"
+            >
+              <Maximize2 size={14} />
+              Expand chart
+            </button>
+          )}
         </div>
       )}
 
       <div className="sailing-forecast__scroll">
         <svg
           viewBox={`0 0 ${width} ${height}`}
+          preserveAspectRatio={isExpanded ? 'none' : 'xMidYMid meet'}
           role="img"
           aria-label={
             windOnly
@@ -231,5 +283,45 @@ export const HourlyMarineChart: React.FC<HourlyMarineChartProps> = ({
         </div>
       )}
     </section>
+  );
+
+  if (!isExpanded) return chart;
+
+  return (
+    <>
+      {createPortal(
+        <dialog
+          ref={dialogRef}
+          className="sailing-forecast-dialog"
+          aria-labelledby="sailing-forecast-dialog-title"
+          onCancel={(event) => {
+            event.preventDefault();
+            setIsExpanded(false);
+          }}
+          onClick={(event) => {
+            if (event.target === event.currentTarget) {
+              setIsExpanded(false);
+            }
+          }}
+        >
+          <div className="sailing-forecast-dialog__content">
+            <header className="sailing-forecast-dialog__header">
+              <h2 id="sailing-forecast-dialog-title">Expanded 72-hour wind forecast</h2>
+              <button
+                type="button"
+                className="btn btn--outline"
+                ref={closeButtonRef}
+                onClick={() => setIsExpanded(false)}
+              >
+                <Minimize2 size={14} />
+                Close chart
+              </button>
+            </header>
+            {chart}
+          </div>
+        </dialog>,
+        document.body
+      )}
+    </>
   );
 };

@@ -1,4 +1,4 @@
-"""Management command to seed the 5 real yachts into Redis NoSQL storage."""
+"""Management command to seed the charter fleet into Redis NoSQL storage."""
 from django.core.management.base import BaseCommand
 
 from core.repositories import get_store
@@ -6,9 +6,9 @@ from yachts.data import SEED_YACHTS
 
 
 class Command(BaseCommand):
-    """Populate Redis with the 5 canonical test yachts for the charter catalog."""
+    """Populate Redis with the canonical yachts for the charter catalog."""
 
-    help = "Seed the 5 real yachts with specs and coastal coordinates into Redis."
+    help = "Seed the charter fleet with specs and coastal coordinates into Redis."
 
     def handle(self, *args, **options) -> None:
         store = get_store()

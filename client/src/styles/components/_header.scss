@@ -8,6 +8,7 @@
   color: $color-text-inverse;
 
   &__inner {
+    position: relative;
     max-width: 1320px;
     margin: 0 auto;
     padding: $space-3 $space-5;
@@ -52,6 +53,67 @@
     align-items: center;
     flex-wrap: wrap;
     gap: $space-2;
+  }
+
+  &__menu-button {
+    display: none;
+  }
+
+  @include respond-below(md) {
+    &__inner {
+      align-items: center;
+      flex-wrap: nowrap;
+      padding-inline: $space-4;
+    }
+
+    &__brand {
+      min-width: 0;
+    }
+
+    &__subtitle {
+      max-width: 220px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    &__menu-button {
+      width: 44px;
+      height: 44px;
+      flex: 0 0 44px;
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      border-radius: $radius-md;
+      background: rgba(255, 255, 255, 0.08);
+      color: $color-text-inverse;
+      display: grid;
+      place-items: center;
+    }
+
+    &__actions {
+      display: none;
+      position: absolute;
+      top: calc(100% - 4px);
+      right: $space-3;
+      left: $space-3;
+      z-index: $z-header + 1;
+      padding: $space-3;
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      border-radius: $radius-lg;
+      background: $color-navy-900;
+      box-shadow: $shadow-lg;
+
+      &--open {
+        display: flex;
+        align-items: stretch;
+        flex-direction: column;
+      }
+
+      .btn,
+      .health-chip {
+        width: 100%;
+        justify-content: center;
+      }
+    }
   }
 }
 
@@ -100,8 +162,18 @@
   }
 
   &__inner--summary {
-    display: flex;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
     justify-content: flex-start;
+
+    @include respond-above(lg) {
+      grid-template-columns: minmax(0, 1.4fr) minmax(320px, 1fr);
+      align-items: end;
+    }
+  }
+
+  &__summary-copy {
+    min-width: 0;
   }
 
   &__heading {
@@ -120,9 +192,15 @@
 
   &__metrics {
     display: grid;
-    grid-template-columns: repeat(2, minmax(180px, 1fr));
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: $space-3;
     width: min(100%, 520px);
+  }
+
+  @include respond-below(sm) {
+    &__metrics {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
   }
 
   &__metric-card {

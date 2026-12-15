@@ -1,11 +1,7 @@
 import type { UnitSystem } from '../types/yacht';
 
-export function formatTemp(celsius: number | null | undefined, units: UnitSystem): string {
+export function formatTemp(celsius: number | null | undefined): string {
   if (celsius === null || celsius === undefined) return '—';
-  if (units === 'nautical') {
-    const f = celsius * (9 / 5) + 32;
-    return `${f.toFixed(1)}°F`;
-  }
   return `${celsius.toFixed(1)}°C`;
 }
 
